@@ -6,7 +6,7 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     
-    const response = await fetch('http://localhost:8000/forge', {
+    const response = await fetch('http://localhost:8001/forge', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     });
 
     if (!response.ok) {
-      throw new Error('Backend request failed');
+      throw new Error('Failed to create mission');
     }
 
     const data = await response.json();
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error('Error in forge API route:', error);
     return NextResponse.json(
-      { error: 'Failed to launch simulation' },
+      { error: 'Failed to create mission' },
       { status: 500 }
     );
   }
