@@ -19,7 +19,7 @@ load_dotenv()
 
 # Get environment variables with defaults
 MONGO_URL = os.getenv("MONGO_URL", "mongodb://localhost:27018")
-OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "REMOVED_KEY")
+OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY", "")
 OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions"
 
 # Configure MongoDB client for local development

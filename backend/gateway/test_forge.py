@@ -1,8 +1,9 @@
+import os
 import httpx
 import asyncio
 import json
 
-OPENROUTER_API_KEY = "REMOVED_KEY"
+OPENROUTER_API_KEY = os.environ["OPENROUTER_API_KEY"]
 OPENROUTER_ENDPOINT = "https://openrouter.ai/api/v1/chat/completions"
 
 async def test_forge(thread_text):
