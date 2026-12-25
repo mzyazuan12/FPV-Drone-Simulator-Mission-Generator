@@ -373,8 +373,8 @@ export default function Home() {
               {STEPS.map(([name, what, tools]) => <li key={name}><h3>{name}</h3><p>{what}</p><p>{tools}</p></li>)}
             </ol>
             <div className="proof">
-              <div><b className="figure">30/30</b><p>test descriptions became a course that can be flown, with a 3-billion-parameter model running on a laptop.</p></div>
-              <div><b className="figure">76/79</b><p>details in those descriptions came out right. Two of the three it missed were absurd lap counts.</p></div>
+              <div><b className="figure">41/41</b><p>test descriptions became a course that can be flown, with a 3-billion-parameter model running on a laptop.</p></div>
+              <div><b className="figure">117/119</b><p>details in those descriptions came out right. Both it missed were lap counts.</p></div>
               <div><b className="figure">379/380</b><p>flights finished on 76 random courses in 25 knots of violent wind, one lap each at five thrusts from 1.6 to 3.4 g.</p></div>
             </div>
           </section>

@@ -64,13 +64,13 @@ To use another model, copy `.env.example` to `.env` and fill in any OpenAI-compa
 
 | Check | Result |
 |---|---|
-| Test descriptions that became a course that can be flown | 30 of 30 |
-| Details in those descriptions that came out right | 76 of 79 |
+| Test descriptions that became a course that can be flown | 41 of 41 |
+| Details in those descriptions that came out right | 117 of 119 |
 | Flights that finished, on 76 random courses in 25 knots of violent wind, at 1.6, 2, 2.5, 3 and 3.4 g | 379 of 380 |
 
-The first two use `ministral-3:3b` on an M1 Pro laptop. I improved the prompt on 20 of the 30 descriptions and held 10 back. Those 10 came out as 10 of 10 and 28 of 30.
+The first two use `ministral-3:3b` on an M1 Pro laptop. I improved the prompt on 31 of the 41 descriptions and held 10 back. Those 10 came out as 10 of 10 and 37 of 38. One fault first showed up on a held-back description, so I moved that one to the other group and wrote a new one.
 
-The flight that crashed clips the same gate every time at 3.4 g and finishes at 3.2 g. In another run, 9 of 400 random courses could not be laid out, and SimForge says so when that happens. Asked for a hundred laps, the model gave one.
+The flight that crashed clips the same gate every time at 3.4 g and finishes at 3.2 g. In another run, 9 of 400 random courses could not be laid out, and SimForge says so when that happens. Both details the model got wrong were lap counts: "zero laps" became three, and "one long lap" became two.
 
 ## Race with an AI agent
 
