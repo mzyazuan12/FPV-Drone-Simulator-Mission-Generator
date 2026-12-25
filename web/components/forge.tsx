@@ -79,6 +79,12 @@ export default function Forge() {
     viewer.current?.fly(null, null);
   }, []);
 
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; };
+  }, []);
+
   const create = useCallback(async (body: { brief: string; image?: string } | { spec: Spec }) => {
     setProblem("");
     setBuilding(Date.now());
@@ -86,7 +92,7 @@ export default function Forge() {
     setWaited(0);
     try {
       const track = await call<Track>("/api/courses", body);
-      router.push(`/forge?course=${track.id}`);
+      if (here.current) router.push(`/forge?course=${track.id}`);
     } catch (error) {
       failed(error);
     } finally {
