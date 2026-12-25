@@ -1,0 +1,10 @@
+{"brief": "Four laps around a football ground, gusty wind from the north east, about 12 knots", "want": {"laps": 4, "venue": "stadium", "wind_kts": [10, 14], "wind_from": "NE", "gusts": "gusty"}}
+{"brief": "Small hall, huge gates, one lap, nothing in the way", "want": {"venue": "gymnasium", "gate_size": "large", "laps": 1, "pylons": [0, 0]}}
+{"brief": "Go left, then climb, then a spiral, then dive under and go left again", "want": {"moves": ["left", "climb", "spiral", "dive"]}}
+{"brief": "I have never flown before, make it easy", "want": {"gate_size": "large", "wind_kts": [0, 8]}}
+{"brief": "Two laps. The wind is a steady 7 knots from the south", "want": {"laps": 2, "wind_kts": [7, 7], "wind_from": "S", "gusts": "steady"}}
+{"brief": "A forest race: a dozen trees, tight spacing, narrow gates", "want": {"pylons": [10, 12], "spacing": "tight", "gate_size": "small"}}
+{"brief": "Drei Runden in der Halle, enge Tore, kein Wind", "want": {"laps": 3, "venue": "gymnasium", "wind_kts": [0, 0]}}
+{"brief": "No climbing and no diving, keep it flat. Slaloms and right hairpins", "want": {"never": ["climb", "dive", "spiral"], "moves": ["slalom", "hairpin_right"]}}
+{"brief": "Name: Dust Devil. Desert, violent gusts, 22 kt from the west", "want": {"name": "Dust Devil", "venue": "stadium", "gusts": "violent", "wind_kts": [22, 22], "wind_from": "W"}}
+{"brief": "zero laps", "want": {"laps": 1}}

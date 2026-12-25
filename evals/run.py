@@ -1,6 +1,7 @@
 """Measures how well a language model follows race descriptions.
 
 Every brief lists what the spec must contain. A brief also has to become a course that can be flown.
+The prompt was improved on briefs.jsonl. held_out.jsonl was written afterwards and is only for measuring.
 """
 
 import json
@@ -23,8 +24,8 @@ def followed(spec: RaceSpec, key: str, want) -> bool:
     return want[0] <= got <= want[1] if isinstance(want, list) else got == want
 
 
-def main() -> None:
-    cases = [json.loads(line) for line in Path(__file__).with_name("briefs.jsonl").open()]
+def measure(name: str) -> bool:
+    cases = [json.loads(line) for line in Path(__file__).with_name(name).open()]
     flyable = first_try = right = asked = 0
     began = time.time()
     for case in cases:
@@ -44,11 +45,11 @@ def main() -> None:
             got = [s.move for s in spec.sections] if k in ("moves", "never") else getattr(spec, k)
             print(f"      {k}: wanted {case['want'][k]}, got {got}")
     n = len(cases)
-    print(f"\n{os.environ.get('LLM_MODEL', 'ministral-3:3b')}, {(time.time() - began) / n:.1f} s per brief")
+    print(f"\n{name}, {os.environ.get('LLM_MODEL', 'ministral-3:3b')}, {(time.time() - began) / n:.1f} s per brief")
     print(f"became a course that can be flown  {flyable}/{n}, {first_try} on the first try")
-    print(f"details followed                   {right}/{asked}")
-    sys.exit(flyable < n)
+    print(f"details followed                   {right}/{asked}\n")
+    return flyable == n
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(not all([measure("briefs.jsonl"), measure("held_out.jsonl")]))
