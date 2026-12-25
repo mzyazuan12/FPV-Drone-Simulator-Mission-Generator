@@ -1,0 +1,100 @@
+#VRML_SIM R2025a utf8
+WorldInfo {
+  title {{ course.name | tojson }}
+  basicTimeStep 2
+  gravity {{ gravity }}
+  randomSeed {{ course.seed }}
+}
+Viewpoint {
+  orientation -0.33 0.33 0.88 1.7
+  position 0 {{ -1.6 * reach }} {{ 1.1 * reach }}
+}
+Background { skyColor [ 0.02 0.02 0.03 ] luminosity 0.4 }
+DirectionalLight { direction -0.4 0.5 -1 intensity 3 }
+DEF FLOOR Solid {
+  children [ Shape {
+    appearance PBRAppearance { baseColor 0.05 0.05 0.06 roughness 0.9 metalness 0 }
+    geometry DEF FLOOR_SHAPE Plane { size 400 400 }
+  } ]
+  name "floor"
+  boundingObject USE FLOOR_SHAPE
+}
+{% for gate in course.gates %}
+Solid {
+  translation {{ gate.x }} {{ gate.y }} {{ gate.z }}
+  rotation 0 0 1 {{ gate.yaw }}
+  name "gate {{ loop.index }}"
+  children [ DEF GATE_{{ loop.index }} Group { children [
+{% for y, z, wide, tall in frame %}
+    Pose {
+      translation 0 {{ y }} {{ z }}
+      children [ Shape {
+        appearance PBRAppearance { baseColor 1 0.35 0.1 roughness 0.6 metalness 0 emissiveColor 0.5 0.12 0.02 }
+        geometry Box { size {{ bar }} {{ wide }} {{ tall }} }
+      } ]
+    }
+{% endfor %}
+  ] } ]
+  boundingObject USE GATE_{{ loop.index }}
+}
+{% endfor %}
+{% for pylon in course.pylons %}
+Solid {
+  translation {{ pylon.x }} {{ pylon.y }} {{ pylon.height / 2 }}
+  name "pylon {{ loop.index }}"
+  children [ DEF PYLON_{{ loop.index }} Shape {
+    appearance PBRAppearance { baseColor 0.6 0.6 0.65 roughness 0.5 metalness 0 }
+    geometry Cylinder { height {{ pylon.height }} radius 0.15 }
+  } ]
+  boundingObject USE PYLON_{{ loop.index }}
+}
+{% endfor %}
+DEF DRONE Robot {
+  translation {{ start[0] }} {{ start[1] }} 0.04
+  rotation 0 0 1 {{ start[2] }}
+  name "drone"
+  controller "pilot"
+  controllerArgs [ {{ flight_file | tojson }} ]
+  children [
+    GPS { name "gps" }
+    InertialUnit { name "imu" }
+    Gyro { name "gyro" }
+    Shape {
+      appearance PBRAppearance { baseColor 0.1 0.1 0.12 roughness 0.4 }
+      geometry Box { size 0.16 0.05 0.035 }
+    }
+{% for x, y, spin in motors %}
+    Pose {
+      translation {{ x }} {{ y }} 0.02
+      children [ Shape {
+        appearance PBRAppearance { baseColor 1 0.35 0.1 roughness 0.4 }
+        geometry Cylinder { height 0.02 radius 0.02 }
+      } ]
+    }
+    Propeller {
+      shaftAxis 0 0 1
+      centerOfThrust {{ x }} {{ y }} 0
+      thrustConstants {{ thrust_per_speed2 }} 0
+      torqueConstants {{ -spin * thrust_per_speed2 * torque_per_thrust }} 0
+      device RotationalMotor {
+        name "motor {{ loop.index0 }}"
+        maxVelocity {{ max_speed }}
+        maxTorque {{ motor_accel }}
+      }
+    }
+{% endfor %}
+  ]
+  boundingObject Box { size 0.28 0.28 0.06 }
+  physics Physics {
+    density -1
+    mass {{ mass }}
+    centerOfMass [ 0 0 0 ]
+    inertiaMatrix [ {{ inertia | join(' ') }} 0 0 0 ]
+  }
+}
+Robot {
+  name "referee"
+  controller "referee"
+  controllerArgs [ {{ rules_file | tojson }} ]
+  supervisor TRUE
+}
