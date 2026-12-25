@@ -15,10 +15,10 @@ mcp = MCPServer("simforge")
 
 
 async def call(method: str, path: str, **body) -> dict:
-    async with httpx.AsyncClient(base_url=API, timeout=60) as http:
+    async with httpx.AsyncClient(base_url=API, timeout=WAIT) as http:
         try:
             reply = await http.request(method, path, json=body or None)
-        except httpx.TransportError:
+        except httpx.ConnectError:
             raise ToolError(f"SimForge is not running at {API}. Start it with: docker compose up") from None
     if reply.is_error:
         raise ToolError(f"{reply.status_code}: {reply.json().get('detail')}")
