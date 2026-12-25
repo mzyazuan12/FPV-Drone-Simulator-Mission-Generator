@@ -23,7 +23,7 @@ WINDING = RaceSpec(
 HARD = Course.model_validate(json.loads(Path(__file__).with_name("hard_course.json").read_text()))
 
 
-@pytest.mark.parametrize("push", [1.3, *PILOTS.values(), 5.5])
+@pytest.mark.parametrize("push", [*PILOTS.values(), 2.0, 5.5])
 def test_plan_is_a_race_the_drone_can_fly(push):
     began = time.time()
     flight = plan(HARD, push)

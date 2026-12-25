@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from simforge.course import VENUE, CourseError, build
 from simforge.spec import Compass, Move, RaceSpec, wind_vector
+from simforge.trajectory import plan
 
 SPEC = RaceSpec(
     name="Test", venue="stadium", laps=2, spacing="medium", gate_size="standard", wind_kts=10, wind_from="W",
@@ -50,6 +51,21 @@ def test_random_specs_become_safe_courses():
             assert course.gate_size / 2 < g.z <= ceiling + 0.01
         for a, b in combinations(course.gates, 2):
             assert math.dist((a.x, a.y, a.z), (b.x, b.y, b.z)) > course.gate_size
+
+
+@pytest.mark.parametrize("seed, push", [(4, 1.8), (47, 3.1), (12, 4.0), (21, 2.2), (48, 2.7)])
+def test_any_thrust_keeps_clear_of_the_gates(seed, push):
+    # Each of these once took off through a gate or flew into one, because the line depends on the thrust.
+    course = build(random_spec(random.Random(seed)), seed)
+    flight = plan(course, push)
+    half = course.gate_size / 2
+    for g in course.gates:
+        x, y, z = (flight.pos - [g.x, g.y, g.z]).T
+        along, across = x * math.cos(g.yaw) + y * math.sin(g.yaw), y * math.cos(g.yaw) - x * math.sin(g.yaw)
+        aside, above = np.abs(across) - half, np.abs(z) - half
+        in_plane = np.where(np.maximum(aside, above) < 0, np.maximum(aside, above),
+                            np.hypot(np.maximum(aside, 0), np.maximum(above, 0)))
+        assert np.hypot(along, in_plane).min() > 0.4
 
 
 def test_the_same_seed_gives_the_same_course():

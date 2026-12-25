@@ -69,7 +69,6 @@ class Course(BaseModel):
     laps: int
     gate_size: float
     gates: list[Gate]
-    run_up: float  # metres of track between the launch spot and gate 1
     pylons: list[Pylon]
     wind_kts: float
     wind_from_deg: float

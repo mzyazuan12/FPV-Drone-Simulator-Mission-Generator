@@ -4,7 +4,9 @@ import math
 from typing import get_args
 
 import numpy as np
+from scipy.interpolate import BPoly
 
+from .clearance import CLEARANCE, clashes, run_up
 from .spec import Compass, Course, Gate, Pylon, RaceSpec, wind_vector
 from .trajectory import PILOTS, fastest_lap
 
@@ -19,10 +21,8 @@ SHAPE = {
     "straight": (0, 0), "left": (90, 0), "right": (-90, 0), "hairpin_left": (180, 0),
     "hairpin_right": (-180, 0), "slalom": (0, 0), "climb": (0, 4.5), "dive": (0, -4.5), "spiral": (360, 5.0),
 }
-RUN_UPS = (7.0, 6.0, 8.0, 5.0, 9.0, 4.0)  # metres from the launch spot to gate 1, best first
 SLALOM_OFFSET = 0.28  # of the spacing, to each side
 SQUARE = 0.75  # the least a line may point through a gate, as a cosine
-CLEARANCE = 0.45  # metres kept between the middle of the drone and anything solid
 
 
 class CourseError(ValueError):
@@ -81,52 +81,24 @@ def spread(points: np.ndarray, spec: RaceSpec) -> np.ndarray:
     return p
 
 
-def gates_on(points: np.ndarray, wind: np.ndarray) -> tuple[list[Gate], np.ndarray, np.ndarray, np.ndarray]:
+def gates_on(points: np.ndarray, wind: np.ndarray) -> tuple[list[Gate], list[BPoly], np.ndarray, np.ndarray]:
     """Turn each gate to face the racing lines.
 
-    Also returns every pilot's line joined together, where they would launch for each of the RUN_UPS, and how squarely
-    the worst of them meets each gate, from 0 for edge-on to 1 for straight through.
+    Also returns every pilot's lap, those laps joined into one line, and how squarely the worst of them meets each
+    gate, from 0 for edge-on to 1 for straight through.
     """
-    lines, launches, ways = [], [], []
+    laps, lines, ways = [], [], []
     for pace in PILOTS.values():
         s, gate_at = fastest_lap(points, wind, pace)
+        laps.append(s)
         lines.append(s(np.arange(0, gate_at[-1], 0.01)))
-        launches.append(s(-np.array(RUN_UPS) / np.linalg.norm(s(0, 1))))
         v = s(gate_at[:-1], 1)
         ways.append(v / np.linalg.norm(v, axis=1, keepdims=True))
     mean = np.sum(ways, axis=0)
     yaw = np.arctan2(mean[:, 1], mean[:, 0])
     facing = np.stack([np.cos(yaw), np.sin(yaw), np.zeros(len(yaw))], axis=1)
     gates = [Gate(x=p[0], y=p[1], z=p[2], yaw=a) for p, a in zip(points, yaw, strict=True)]
-    return gates, np.vstack(lines), np.stack(launches, axis=1), (np.array(ways) * facing).sum(axis=2).min(axis=0)
-
-
-def open_above(launches: np.ndarray, gates: list[Gate], size: float) -> bool:
-    """Whether a drone can rise from the ground to each of these places without touching a gate."""
-    for g in gates:
-        r = launches - [g.x, g.y, g.z]
-        along = r[:, 0] * math.cos(g.yaw) + r[:, 1] * math.sin(g.yaw)
-        aside = np.abs(r[:, 1] * math.cos(g.yaw) - r[:, 0] * math.sin(g.yaw)) - size / 2
-        in_the_way = np.hypot(along, np.maximum(aside, 0)) < 2 * CLEARANCE
-        if (in_the_way & (r[:, 2] > -size / 2 - CLEARANCE)).any():
-            return False
-    return True
-
-
-def clashes(line: np.ndarray, gates: list[Gate], size: float) -> dict[int, np.ndarray]:
-    """Gates whose frame the line would touch, each with the horizontal or vertical way out."""
-    out = {}
-    for i, g in enumerate(gates):
-        r = line - [g.x, g.y, g.z]
-        along = r[:, 0] * math.cos(g.yaw) + r[:, 1] * math.sin(g.yaw)
-        aside = np.abs(r[:, 1] * math.cos(g.yaw) - r[:, 0] * math.sin(g.yaw)) - size / 2
-        above = np.abs(r[:, 2]) - size / 2
-        inside = np.maximum(aside, above)
-        to_frame = np.where(inside < 0, inside, np.hypot(np.maximum(aside, 0), np.maximum(above, 0)))
-        hit = np.hypot(along, to_frame) < CLEARANCE
-        if hit.any():
-            out[i] = -r[hit].mean(axis=0)
-    return out
+    return gates, laps, np.vstack(lines), (np.array(ways) * facing).sum(axis=2).min(axis=0)
 
 
 def place_pylons(spec: RaceSpec, line: np.ndarray, gates: list[Gate], rng: np.random.Generator) -> list[Pylon]:
@@ -163,13 +135,13 @@ def build(spec: RaceSpec, seed: int = 0) -> Course:
         points = shape * (1 + 0.15 * restart) + rng.normal(0, 0.8 * restart, shape.shape)
         for _ in range(12):
             points = spread(points, spec)
-            gates, line, launches, square = gates_on(points, wind)
+            gates, laps, line, square = gates_on(points, wind)
             hit = clashes(line, gates, size)
             skewed = square < SQUARE
-            run_up = next((r for r, at in zip(RUN_UPS, launches, strict=True) if open_above(at, gates, size)), None)
-            if not hit and not skewed.any() and run_up and line[:, 2].min() > CLEARANCE:
+            startable = all(run_up(lap, gates, size) for lap in laps)
+            if not hit and not skewed.any() and startable and line[:, 2].min() > CLEARANCE:
                 return Course(
-                    name=spec.name, venue=spec.venue, laps=spec.laps, gate_size=size, gates=gates, run_up=run_up,
+                    name=spec.name, venue=spec.venue, laps=spec.laps, gate_size=size, gates=gates,
                     pylons=place_pylons(spec, line, gates, rng),
                     wind_kts=wind_kts, wind_from_deg=wind_from_deg, gusts=GUSTS[spec.gusts], seed=seed,
                 )

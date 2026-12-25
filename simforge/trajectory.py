@@ -9,6 +9,7 @@ from numpy.polynomial import Polynomial
 from scipy.interpolate import BPoly
 from scipy.optimize import Bounds, minimize
 
+from .clearance import clashes, run_up
 from .spec import Course
 
 G = 9.81
@@ -133,12 +134,28 @@ def fastest_lap(points: np.ndarray, wind: np.ndarray, pace: float) -> tuple[BPol
     return BPoly.from_derivatives(gate_at, np.vstack([knots, knots[:1]]), extrapolate="periodic"), gate_at
 
 
-def plan(course: Course, pace: float) -> Trajectory:
+def clear_lap(course: Course, pace: float) -> tuple[BPoly, np.ndarray, float]:
+    """The fastest lap that touches no gate, with its gate times and its run-up.
+
+    Every thrust has its own line, and build() only made room for the PILOTS. A line that touches a gate is planned
+    again with less thrust, at worst with that of the next PILOT down.
+    """
     points = np.array([[g.x, g.y, g.z] for g in course.gates])
+    known = max(p for p in PILOTS.values() if p <= pace)
+    while True:
+        s, gate_at = fastest_lap(points, np.array(course.wind), pace)
+        start = run_up(s, course.gates, course.gate_size)
+        line = s(np.arange(0, gate_at[-1], 0.01))
+        if pace == known or (start and not clashes(line, course.gates, course.gate_size)):
+            return s, gate_at, start
+        pace = max(known, 0.95 * pace)
+
+
+def plan(course: Course, pace: float) -> Trajectory:
     wind = np.array(course.wind)
-    s, gate_at = fastest_lap(points, wind, pace)
+    s, gate_at, start = clear_lap(course, pace)
     lap = gate_at[-1]
-    lead = course.run_up / np.linalg.norm(s(0, 1))
+    lead = start / np.linalg.norm(s(0, 1))
 
     # Launch and braking follow the same path as a lap, only slower, so a clear lap means a clear race.
     # `u` is the place on the lap. It eases from standing still to full speed over `ramp` seconds and back.

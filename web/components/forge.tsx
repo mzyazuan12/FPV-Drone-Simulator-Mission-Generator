@@ -272,7 +272,7 @@ export default function Forge() {
             {online ? (
               <form onSubmit={(e) => { e.preventDefault(); fly(); }}>
                 <Row name="Thrust the plan may use" value={`${push.toFixed(1)} g`}>
-                  <Range label="Thrust in g" value={push} min={1.3} max={7} step={0.1} onChange={setPush} />
+                  <Range label="Thrust in g" value={push} min={1.6} max={7} step={0.1} onChange={setPush} />
                   <p className="text-sm text-soft">{push > GIVES ? `More than the ${GIVES} g the motors can give. It may not make it.` : push < 1.8 ? "Careful and slow." : push > 4 ? "Little left over for the wind." : "Quick, with some left over for the wind."}</p>
                 </Row>
                 <Row name="Pilot">
