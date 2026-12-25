@@ -14,6 +14,7 @@ You watch the drone live in the browser and race its best laps.
 [![Simulator: Webots R2025a](https://img.shields.io/badge/simulator-Webots%20R2025a-444?style=flat-square)](https://cyberbotics.com)
 
 <a href="#get-started"><img src="https://img.shields.io/badge/Get%20started-ff7a1a?style=for-the-badge" height="40" alt="Get started"></a>
+<a href="https://simforge-live.vercel.app"><img src="https://img.shields.io/badge/Open%20the%20site-7a3a12?style=for-the-badge" height="40" alt="Open the site"></a>
 <a href="#how-it-works"><img src="https://img.shields.io/badge/How%20it%20works-222?style=for-the-badge" height="40" alt="How it works"></a>
 
 <img src="docs/home.jpg" width="1000" alt="The home page: a racing drone passing a glowing gate">
@@ -33,6 +34,8 @@ You watch the drone live in the browser and race its best laps.
 <img src="docs/race.jpg" width="1000" alt="The workshop: settings on the left, best laps on the right, and a drone in flight">
 
 ## Get started
+
+**[simforge-live.vercel.app](https://simforge-live.vercel.app)** plays races recorded in the simulator. To describe and fly your own, run SimForge on your computer.
 
 You need [Docker](https://docs.docker.com/get-docker/) and [Ollama](https://ollama.com), which runs the language model on your own computer. The model is a 3 GB download, and the Docker images take a few GB more.
 
@@ -90,7 +93,9 @@ It has three tools: `create_course`, `fly` and `leaderboard`.
 
 ## Privacy
 
-Everything runs on your computer, and the ports only answer to it. Descriptions and pictures go to the model you choose. With the default, they never leave your machine.
+When you run SimForge yourself, everything stays on your computer, and the ports only answer to it. Descriptions and pictures go to the model you choose. With the default, they never leave your machine.
+
+The public site only shows recorded races, so it takes no input. It runs on Vercel, which handles visits under [its own privacy notice](https://vercel.com/legal/privacy-notice).
 
 ## Development
 
@@ -106,6 +111,8 @@ The tests that fly need Webots, so they run in its container:
 ```sh
 docker compose run --rm --volume "$PWD/tests:/app/tests" worker python3 -m pytest tests/test_flight.py
 ```
+
+The public site is the `web` folder, built without a server address. After a change, run `vercel deploy --prod` there.
 
 I built the first version alone at the AGI House hackathon in June 2025. This is a rewrite.
 
