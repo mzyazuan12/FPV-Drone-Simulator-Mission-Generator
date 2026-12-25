@@ -86,7 +86,7 @@ def main() -> None:
     db = store.connect()
     log.info("Waiting for races")
     while True:
-        race = store.claim(db)
+        race = store.claim(db, ended=lambda race: Relay(db, race).post("status", {}))
         if race:
             run(db, race)
         else:

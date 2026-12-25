@@ -2,6 +2,7 @@
 
 import os
 import secrets
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -45,13 +46,17 @@ def add_race(db: Database, course_id: str, callsign: str, push: float) -> dict:
     return race
 
 
-def claim(db: Database) -> dict | None:
-    """Take the oldest race that is waiting, or that a simulator dropped. Two simulators never get the same one."""
+def claim(db: Database, ended: Callable[[dict], None] = lambda race: None) -> dict | None:
+    """Take the oldest race that is waiting, or that a simulator dropped. Two simulators never get the same one.
+
+    `ended` hears about each race that was dropped too often and is not flown again.
+    """
     dropped = {"status": "flying", "seen": {"$lt": now() - LEASE}}
-    db.races.update_many(
+    while race := db.races.find_one_and_update(
         {**dropped, "tries": {"$gte": MAX_TRIES}},
         {"$set": {"status": "done", "outcome": "error", "reason": "The simulator stopped every time"}},
-    )
+    ):
+        ended(race)
     waiting = {"$or": [{"status": "queued"}, dropped]}
     race = db.races.find_one_and_update(
         waiting, {"$set": {"status": "flying", "seen": now()}, "$inc": {"tries": 1}},

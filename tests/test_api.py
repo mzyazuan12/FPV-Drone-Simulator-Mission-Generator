@@ -116,6 +116,30 @@ def test_nobody_gets_in_when_no_token_is_set(web, monkeypatch):
 
 
 def test_a_model_that_is_down_says_so(web, monkeypatch):
+def test_a_watcher_hears_that_a_race_was_abandoned(web, course, db, monkeypatch):
+    race = web.post(f"/api/courses/{course['id']}/races", json={"callsign": "a", "push": 2}).json()
+    silent = {"status": "flying", "tries": store.MAX_TRIES, "seen": store.now() - store.LEASE * 2}
+    db.races.update_one({"_id": race["id"]}, {"$set": silent})
+    ended = []
+    assert store.claim(db, ended=ended.append) is None
+    assert [r["_id"] for r in ended] == [race["id"]]
+    assert web.get(f"/api/races/{race['id']}").json()["outcome"] == "error"
+
+
+def test_a_model_that_refuses_a_request_is_quoted(web, monkeypatch):
+    def refuse(request):
+        return httpx.Response(400, json={"error": {"message": "Failed to load image"}})
+
+    fussy = openai.OpenAI(
+        base_url="http://model/v1", api_key="none", http_client=httpx.Client(transport=httpx.MockTransport(refuse)),
+    )
+    monkeypatch.setattr(brief, "client", lambda: fussy)
+    reply = web.post("/api/courses", json={"brief": "two laps"})
+    assert reply.status_code == 422
+    assert "Failed to load image" in reply.json()["detail"]
+    assert "not answering" not in reply.json()["detail"]
+
+
     # A port nothing listens on, so this is a real refused connection.
     dead = openai.OpenAI(base_url="http://127.0.0.1:9/v1", api_key="none", max_retries=0)
     monkeypatch.setattr(brief, "client", lambda: dead)
