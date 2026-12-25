@@ -99,7 +99,7 @@ async def bad_request(_: Request, error: RequestValidationError):
 
 
 def shown(document: dict) -> dict:
-    return {"id": document["_id"], **{k: v for k, v in document.items() if k not in ("_id", "seen", "tries")}}
+    return {"id": document["_id"], **{k: v for k, v in document.items() if k not in ("_id", "seen")}}
 
 
 def racing_line(course: Course) -> list[list[float]]:

@@ -40,6 +40,7 @@ export interface Race {
   reason: string | null;
   laps: number[];
   best_lap: number | null;
+  tries: number;
 }
 
 export type RaceEvent =

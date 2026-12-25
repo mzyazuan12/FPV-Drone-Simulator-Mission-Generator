@@ -166,29 +166,28 @@ export default function Forge() {
     }
 
     let flight: Flight | null = null;
-    let early: Chunk[] = [];
+    let live: Chunk[] = [];
     const socket = io(API);
     cancel.current = () => { gone = true; socket.close(); };
     const refresh = async () => {
       const now = await call<Race>(`/api/races/${race.id}`);
       if (gone) return;
-      if (now.status === "done" && flight) {
-        // The last chunk may still be on its way, and the stored copy has it.
+      if (flight?.race.tries === now.tries) {
+        // Chunks can be late or lost with the connection, and the stored copy has them all.
         for (const chunk of await chunks(now)) flight.add(chunk);
         flight.race = now;
-      } else flight = await show(now, early);
+      } else {
+        if (flight) live = []; // these belong to the try before
+        flight = await show(now, live);
+      }
       const next = await call<TrackPage>(`/api/courses/${on.id}`);
       if (gone) return;
       setPage(next);
       if (now.status === "done") cancel.current();
     };
-    socket.on("connect", () => { socket.emit("watch", race.id); refresh().catch(failed); });
-    socket.on("telemetry", (chunk: Chunk) => { if (flight) flight.add(chunk); else early.push(chunk); });
-    socket.on("status", async () => {
-      const now = await call<Race>(`/api/races/${race.id}`).catch(() => null);
-      if (now?.status === "flying") { flight = null; early = []; }
-      refresh().catch(failed);
-    });
+    socket.on("connect", () => { setProblem(""); socket.emit("watch", race.id); refresh().catch(failed); });
+    socket.on("telemetry", (chunk: Chunk) => { live.push(chunk); flight?.add(chunk); });
+    socket.on("status", () => { refresh().catch(failed); });
     socket.on("connect_error", () => setProblem("The live connection was lost. Trying again."));
   };
   useEffect(() => () => cancel.current(), []);
