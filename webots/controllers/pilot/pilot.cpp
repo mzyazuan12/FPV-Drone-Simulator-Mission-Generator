@@ -1,5 +1,5 @@
 // Flies a planned trajectory with a geometric tracking controller on SE(3) (Lee, Leok and McClamroch, 2010).
-// It only sees its own sensors. Wind is not in the plan, so the feedback has to deal with it.
+// It only sees its own sensors and the average wind. Gusts are a surprise the feedback has to deal with.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -33,7 +33,7 @@ struct Axes {
 
 struct Drone {
   double mass, gravity, drag, thrustPerSpeed2, torquePerThrust, maxThrust;
-  Vec inertia;
+  Vec inertia, wind;
   std::array<Vec, 4> motors;  // x and y of the motor, and the direction its drag turns the drone
 };
 
@@ -53,7 +53,8 @@ Flight readFlight(const std::string &file) {
   std::ifstream in(file);
   Flight f;
   Drone &d = f.drone;
-  in >> d.mass >> d.gravity >> d.drag >> d.thrustPerSpeed2 >> d.torquePerThrust >> d.maxThrust >> d.inertia;
+  in >> d.mass >> d.gravity >> d.drag >> d.thrustPerSpeed2 >> d.torquePerThrust >> d.maxThrust >> d.inertia >>
+    d.wind;
   for (Vec &m : d.motors)
     in >> m;
   in >> f.rate;
@@ -100,17 +101,23 @@ public:
     if (drift.norm() > MAX_DRIFT)
       drift = drift.unit() * MAX_DRIFT;
     const Vec acc = want.acc + off * KP + (want.vel - vel) * KV + drift;
-    const Vec force = (acc + Vec{0, 0, d.gravity}) * d.mass + want.vel * (d.drag * want.vel.norm());
+    const Vec air = want.vel - d.wind;
+    Vec force = (acc + Vec{0, 0, d.gravity}) * d.mass + air * (d.drag * air.norm());
+    // Propellers only push up. Never aim the drone below the horizon, however far off the line it is.
+    force.z = std::max(force.z, MIN_LIFT * d.mass * d.gravity);
     const double thrust = std::max(0.0, force.dot(body.z));
 
-    // Attitude: point the thrust along that force, and the nose along the track.
+    // Attitude: lean straight from upright to that force, then turn the nose along the track. Unlike building the axes
+    // from the nose direction, this has no jump when the drone lies flat along its own flight.
     const double turn = turnToward(want.vel, dt);
+    const Vec nose = {std::cos(yaw), std::sin(yaw), 0};
     Axes aim;
     aim.z = force.unit();
-    aim.y = aim.z.cross({std::cos(yaw), std::sin(yaw), 0}).unit();
-    aim.x = aim.y.cross(aim.z);
+    aim.x = nose - (aim.z + Vec{0, 0, 1}) * (aim.z.dot(nose) / (1 + aim.z.z));
+    aim.y = aim.z.cross(aim.x);
     const Vec tilt = (want.jerk - aim.z * aim.z.dot(want.jerk)) * (d.mass / force.norm());
-    const Vec aimRate = {-tilt.dot(aim.y), tilt.dot(aim.x), turn * aim.z.z};
+    const Vec aimRate = {-tilt.dot(aim.y), tilt.dot(aim.x),
+                         turn + (aim.z.y * tilt.x - aim.z.x * tilt.y) / (1 + aim.z.z)};
 
     // The error between the two attitudes, and the wanted rotation, both seen from the drone.
     const Vec wrong = (body.x.cross(aim.x) + body.y.cross(aim.y) + body.z.cross(aim.z)) * 0.5;
@@ -125,7 +132,7 @@ public:
   }
 
 private:
-  static constexpr double KP = 30, KV = 9.5, KI = 25, MAX_DRIFT = 8;
+  static constexpr double KP = 30, KV = 9.5, KI = 25, MAX_DRIFT = 8, MIN_LIFT = 0.15;
   static constexpr double TILT_GAIN = 900, TILT_DAMP = 54, YAW_GAIN = 120, YAW_DAMP = 20, MAX_TURN = 7;
 
   const Drone d;
@@ -164,7 +171,7 @@ private:
   }
 };
 
-int main(int argc, char **argv) {
+int main(int, char **argv) {
   webots::Robot robot;
   const Flight flight = readFlight(argv[1]);
   if (flight.path.empty()) {
