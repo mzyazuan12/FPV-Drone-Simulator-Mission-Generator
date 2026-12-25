@@ -38,5 +38,10 @@ services:
     environment: *settings
     depends_on: { api: { condition: service_healthy } }
 
+  web:
+    build: ./web
+    restart: on-failure
+    ports: ["127.0.0.1:3000:3000"]
+
 volumes:
   mongo:
