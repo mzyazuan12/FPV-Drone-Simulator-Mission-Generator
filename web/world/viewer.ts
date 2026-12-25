@@ -63,7 +63,7 @@ export class Viewer {
       const { track } = this.world;
       this.built = track ? Math.min(1, this.built + dt / (still ? 0.01 : 2.2)) : 0;
       if (track) this.aim(dt);
-      this.world.stage.shift.y = innerWidth > 1000 ? 0 : 0.24;
+      this.world.stage.shift.y = innerWidth > 1000 ? 0 : -0.19; // on a small screen the settings cover all but the top 62%
       this.world.draw(this.t, dt, still ? 0 : now, {
         built: this.built, line: this.built, lineLight: this.main ? 0.16 : 0.75, life: 2.4, ash: 0.22, air: 0.6,
         speed: this.playing ? 1 : 0,
