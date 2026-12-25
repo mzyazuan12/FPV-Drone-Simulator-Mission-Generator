@@ -34,7 +34,9 @@ export class RacingLine {
         attribute vec3 along; attribute vec2 place; uniform float pixel; varying vec2 v;
         void main(){
           vec4 seen = modelViewMatrix * vec4(position, 1.);
-          seen.xyz += normalize(cross((modelViewMatrix * vec4(along, 0.)).xyz, seen.xyz)) * place.y * max(.012, -seen.z * pixel);
+          // The chase camera flies along this line, so what is right in front of it must stay thin too.
+          float least = max(0., -seen.z) * pixel;
+          seen.xyz += normalize(cross((modelViewMatrix * vec4(along, 0.)).xyz, seen.xyz)) * place.y * clamp(.012, least, least * 2.5);
           v = place; gl_Position = projectionMatrix * seen;
         }`,
       fragmentShader: /* glsl */ `
