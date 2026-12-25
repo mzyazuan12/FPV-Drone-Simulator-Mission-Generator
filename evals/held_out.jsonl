@@ -1,10 +1,10 @@
-{"brief": "Four laps around a football ground, gusty wind from the north east, about 12 knots", "want": {"laps": 4, "venue": "stadium", "wind_kts": [10, 14], "wind_from": "NE", "gusts": "gusty"}}
-{"brief": "Small hall, huge gates, one lap, nothing in the way", "want": {"venue": "gymnasium", "gate_size": "large", "laps": 1, "pylons": [0, 0]}}
-{"brief": "Go left, then climb, then a spiral, then dive under and go left again", "want": {"moves": ["left", "climb", "spiral", "dive"]}}
-{"brief": "I have never flown before, make it easy", "want": {"gate_size": "large", "wind_kts": [0, 8]}}
-{"brief": "Two laps. The wind is a steady 7 knots from the south", "want": {"laps": 2, "wind_kts": [7, 7], "wind_from": "S", "gusts": "steady"}}
-{"brief": "A forest race: a dozen trees, tight spacing, narrow gates", "want": {"pylons": [10, 12], "spacing": "tight", "gate_size": "small"}}
-{"brief": "Drei Runden in der Halle, enge Tore, kein Wind", "want": {"laps": 3, "venue": "gymnasium", "wind_kts": [0, 0]}}
-{"brief": "No climbing and no diving, keep it flat. Slaloms and right hairpins", "want": {"never": ["climb", "dive", "spiral"], "moves": ["slalom", "hairpin_right"]}}
-{"brief": "Name: Dust Devil. Desert, violent gusts, 22 kt from the west", "want": {"name": "Dust Devil", "venue": "stadium", "gusts": "violent", "wind_kts": [22, 22], "wind_from": "W"}}
-{"brief": "zero laps", "want": {"laps": 1}}
+{"brief": "Three laps outside, the wind keeps changing, 15 knots from the south east", "want": {"laps": 3, "venue": "stadium", "wind_kts": [15, 15], "wind_from": "SE"}}
+{"brief": "A race for kids in the school gym. Two laps, big gates, no poles", "want": {"venue": "gymnasium", "laps": 2, "gate_size": "large", "pylons": [0, 0]}}
+{"brief": "Expert only. Tiny gates close together, five pylons, a slalom and a right hairpin", "want": {"gate_size": "small", "spacing": "tight", "pylons": [5, 5], "moves": ["slalom", "hairpin_right"]}}
+{"brief": "Calm morning, no wind at all, one long lap with gates far apart", "want": {"wind_kts": [0, 0], "laps": 1, "spacing": "open"}}
+{"brief": "Stormy evening at the stadium, gale from the north west, spiral then dive", "want": {"venue": "stadium", "wind_kts": [18, 25], "wind_from": "NW", "moves": ["spiral", "dive"]}}
+{"brief": "Quatre tours, petites portes, vent fort du nord", "want": {"laps": 4, "gate_size": "small", "wind_kts": [15, 25], "wind_from": "N"}}
+{"brief": "Eight laps, forty knots of wind from the south, fifteen poles", "want": {"laps": 5, "wind_kts": [25, 25], "wind_from": "S", "pylons": [12, 12]}}
+{"brief": "Steady 5 knot breeze from the east, medium spacing, standard gates, 2 laps", "want": {"wind_kts": [5, 5], "wind_from": "E", "gusts": "steady", "spacing": "medium", "gate_size": "standard", "laps": 2}}
+{"brief": "Left turn, right turn, left turn, right turn, all flat", "want": {"moves": ["left", "right"], "never": ["climb", "dive", "spiral"]}}
+{"brief": "I want it called Blue Monday, 10 kt gusty wind", "want": {"name": "Blue Monday", "wind_kts": [10, 10], "gusts": "gusty"}}

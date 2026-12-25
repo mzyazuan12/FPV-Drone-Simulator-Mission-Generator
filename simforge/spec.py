@@ -19,10 +19,7 @@ class Section(BaseModel):
 
 
 class RaceSpec(BaseModel):
-    """Every limit is in the schema itself, so a model that follows the schema cannot write an invalid race.
-
-    Four to eight sections of one to three gates always give a race of 4 to 24 gates.
-    """
+    """Four to eight sections of one to three gates always give a race of 4 to 24 gates."""
 
     model_config = ConfigDict(extra="forbid")
 
