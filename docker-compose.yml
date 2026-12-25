@@ -1,0 +1,40 @@
+services:
+  mongo:
+    image: mongo:8
+    ports: ["127.0.0.1:27017:27017"]
+    volumes: ["mongo:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: { context: ., dockerfile: api.Dockerfile }
+    ports: ["127.0.0.1:8000:8000"]
+    environment: &settings
+      MONGODB_URI: mongodb://mongo:27017/simforge
+      API_URL: http://api:8000
+      WORKER_TOKEN: ${WORKER_TOKEN:-simforge-local}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-none}
+      LLM_MODEL: ${LLM_MODEL:-ministral-3:3b}
+      WEB_ORIGINS: http://localhost:3000,http://127.0.0.1:3000
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on: { mongo: { condition: service_healthy } }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; httpx.get('http://localhost:8000/api/health').raise_for_status()"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  # Fly more races at once with: docker compose up --scale worker=3
+  worker:
+    build: { context: ., dockerfile: worker.Dockerfile }
+    platform: linux/amd64
+    init: true
+    environment: *settings
+    depends_on: { api: { condition: service_healthy } }
+
+volumes:
+  mongo:
