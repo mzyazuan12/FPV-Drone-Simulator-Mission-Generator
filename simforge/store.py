@@ -12,6 +12,10 @@ LEASE = timedelta(seconds=60)  # a race whose simulator has been silent this lon
 MAX_TRIES = 3
 
 
+class Lost(RuntimeError):
+    """This simulator was silent for too long and the race was given to another one."""
+
+
 def connect() -> Database:
     uri = os.environ.get("MONGODB_URI", "mongodb://localhost:27017/simforge")
     db = MongoClient(uri, tz_aware=True, serverSelectionTimeoutMS=5000).get_default_database("simforge")
@@ -43,7 +47,12 @@ def add_race(db: Database, course_id: str, callsign: str, push: float) -> dict:
 
 def claim(db: Database) -> dict | None:
     """Take the oldest race that is waiting, or that a simulator dropped. Two simulators never get the same one."""
-    waiting = {"$or": [{"status": "queued"}, {"status": "flying", "seen": {"$lt": now() - LEASE}}]}
+    dropped = {"status": "flying", "seen": {"$lt": now() - LEASE}}
+    db.races.update_many(
+        {**dropped, "tries": {"$gte": MAX_TRIES}},
+        {"$set": {"status": "done", "outcome": "error", "reason": "The simulator stopped every time"}},
+    )
+    waiting = {"$or": [{"status": "queued"}, dropped]}
     race = db.races.find_one_and_update(
         waiting, {"$set": {"status": "flying", "seen": now()}, "$inc": {"tries": 1}},
         sort=[("created", ASCENDING)], return_document=ReturnDocument.AFTER,
@@ -53,26 +62,30 @@ def claim(db: Database) -> dict | None:
     return race
 
 
-def add_telemetry(db: Database, race_id: str, chunk: dict) -> None:
-    db.telemetry.insert_one({"race_id": race_id, **chunk})
-    db.races.update_one({"_id": race_id}, {"$set": {"seen": now()}})
+def change(db: Database, race: dict, **fields: Any) -> None:
+    """Update a race for the simulator that claimed it. Each claim raises `tries`, so an older claim matches nothing."""
+    mine = {"_id": race["_id"], "status": "flying", "tries": race["tries"]}
+    if not db.races.update_one(mine, {"$set": fields}).matched_count:
+        raise Lost(race["_id"])
 
 
-def finish(db: Database, race_id: str, outcome: str, reason: str, laps: list[float]) -> None:
+def add_telemetry(db: Database, race: dict, chunk: dict) -> None:
+    change(db, race, seen=now())
+    db.telemetry.insert_one({"race_id": race["_id"], **chunk})
+
+
+def finish(db: Database, race: dict, outcome: str, reason: str, laps: list[float]) -> None:
     # Only a finished race has a time that counts.
     best = min(laps) if outcome == "finished" else None
-    db.races.update_one(
-        {"_id": race_id},
-        {"$set": {"status": "done", "outcome": outcome, "reason": reason, "laps": laps, "best_lap": best}},
-    )
+    change(db, race, status="done", outcome=outcome, reason=reason, laps=laps, best_lap=best)
 
 
 def give_up(db: Database, race: dict, reason: str) -> None:
     """The simulator itself failed. Try again a few times before saying so."""
     if race["tries"] < MAX_TRIES:
-        db.races.update_one({"_id": race["_id"]}, {"$set": {"status": "queued"}})
+        change(db, race, status="queued")
     else:
-        finish(db, race["_id"], "error", reason, [])
+        finish(db, race, "error", reason, [])
 
 
 def telemetry(db: Database, race_id: str) -> list[dict]:
