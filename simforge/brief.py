@@ -16,9 +16,13 @@ Follow what the description says exactly: laps, venue, wind, gate size, moves an
 something that makes an exciting race and fits the mood.
 
 - The track is flown in the order of `sections` and is closed into a loop for you, so do not add gates to return home.
-- Each section turns, climbs or drops over its own gates. A full oval is straight, hairpin_left, straight, hairpin_left.
+- Use the moves the description names. left and right turn a quarter. hairpin_left and hairpin_right turn back the other
+  way. slalom weaves from side to side. climb goes up and dive goes down. spiral circles once while it rises.
+- A full oval is straight, hairpin_left, straight, hairpin_left.
 - A figure eight needs a hairpin_left and a hairpin_right. Climbs need a dive later.
 - A track has 4 to 8 sections of 1 to 3 gates. Repeat a move to make it longer. 8 to 14 gates make a good race.
+- Spacing is how far apart the gates are: tight is close together, open is far apart with lots of room.
+- If something is over a limit, use the limit.
 - Indoors means gymnasium. Outdoors, a park, a field or an arena means stadium. A race with wind is outdoors.
 - No wind is 0 knots, light is 5, moderate is 10, strong is 18, a storm is 25.
 - Obstacles, poles, trees and hazards are pylons.
