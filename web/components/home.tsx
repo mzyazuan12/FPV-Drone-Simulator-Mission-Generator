@@ -378,12 +378,12 @@ export default function Home() {
 
           <section className="ch" id="start" style={{ "--h": CHAPTERS[6][2] } as CSSProperties}>
             <div className="stage">
-              <form className="ask" data-from="0" data-to="1" onSubmit={(e) => { e.preventDefault(); giveBrief(brief.trim()); router.push("/forge"); }}>
+              <form className="ask" data-from="0" data-to="1" onSubmit={(e) => { e.preventDefault(); if (!ready) return; giveBrief(brief.trim()); router.push("/forge"); }}>
                 <label className="text-soft" htmlFor="brief">What should the race be like?</label>
                 <textarea id="brief" value={brief} maxLength={600} onChange={(e) => setBrief(e.target.value)} placeholder="Three quick laps indoors, tight hairpins, no wind"
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />
+                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />
                 <div className="mt-6 flex flex-wrap items-center gap-4">
-                  <button className="press" disabled={brief.trim().length < 3} {...fill}>Build this course</button>
+                  <button className="press" disabled={!ready} {...fill}>Build this course</button>
                   <Link className="under" href="/forge">Or open the workshop</Link>
                 </div>
               </form>
