@@ -11,6 +11,7 @@ services:
 
   api:
     build: { context: ., dockerfile: api.Dockerfile }
+    restart: on-failure
     ports: ["127.0.0.1:8000:8000"]
     environment: &settings
       MONGODB_URI: mongodb://mongo:27017/simforge
@@ -32,6 +33,7 @@ services:
   worker:
     build: { context: ., dockerfile: worker.Dockerfile }
     platform: linux/amd64
+    restart: on-failure
     init: true
     environment: *settings
     depends_on: { api: { condition: service_healthy } }
