@@ -9,7 +9,7 @@ from numpy.polynomial import Polynomial
 from scipy.interpolate import BPoly
 from scipy.optimize import Bounds, minimize
 
-from .clearance import clashes, run_up
+from .clearance import RUN_UPS, clashes, run_up
 from .spec import Course
 
 G = 9.81
@@ -135,10 +135,10 @@ def fastest_lap(points: np.ndarray, wind: np.ndarray, pace: float) -> tuple[BPol
 
 
 def clear_lap(course: Course, pace: float) -> tuple[BPoly, np.ndarray, float]:
-    """The fastest lap that touches no gate, with its gate times and its run-up.
+    """The fastest lap, with its gate times and its run-up. Up to the limit pilot's thrust it touches no gate.
 
     Every thrust has its own line, and build() only made room for the PILOTS. A line that touches a gate is planned
-    again with less thrust, at worst with that of the next PILOT down.
+    again with less thrust, at worst with that of the next PILOT down. Asking for more than the limit is a gamble.
     """
     points = np.array([[g.x, g.y, g.z] for g in course.gates])
     known = max(p for p in PILOTS.values() if p <= pace)
@@ -146,8 +146,9 @@ def clear_lap(course: Course, pace: float) -> tuple[BPoly, np.ndarray, float]:
         s, gate_at = fastest_lap(points, np.array(course.wind), pace)
         start = run_up(s, course.gates, course.gate_size)
         line = s(np.arange(0, gate_at[-1], 0.01))
-        if pace == known or (start and not clashes(line, course.gates, course.gate_size)):
-            return s, gate_at, start
+        clear = start and not clashes(line, course.gates, course.gate_size)
+        if clear or pace == known or pace > PILOTS["limit"]:
+            return s, gate_at, start or RUN_UPS[0]
         pace = max(known, 0.95 * pace)
 
 

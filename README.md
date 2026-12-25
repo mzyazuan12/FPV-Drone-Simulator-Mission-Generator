@@ -84,6 +84,7 @@ It has three tools: `create_course`, `fly` and `leaderboard`.
 - It is a simulation. The controller has never flown a real drone.
 - Webots is only built for Intel and AMD processors. On Apple silicon it runs through Rosetta, and that is where I tested it.
 - On Linux, Ollama has to accept connections from Docker: start it with `OLLAMA_HOST=0.0.0.0`.
+- Courses are cleared for up to 3.4 g of thrust. Above that the line may clip a gate, so it is your gamble.
 - Most courses take a few seconds to plan. The slowest I measured took 49 seconds.
 - Fly several races at once with `docker compose up --scale worker=3`.
 

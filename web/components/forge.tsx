@@ -27,6 +27,7 @@ const BY_HAND: Spec = {
 };
 const VIEWS: Record<View, string> = { orbit: "Whole course", chase: "Chase", onboard: "On board" };
 const GIVES = 5.9; // g, what the motors can really do
+const CLEARED = 3.4; // g, the most a course is sure to be free of collisions at
 
 const standing = (race: Race) =>
   race.status === "queued" ? "Waiting" : race.status === "flying" ? "Flying"
@@ -278,7 +279,7 @@ export default function Forge() {
               <form onSubmit={(e) => { e.preventDefault(); fly(); }}>
                 <Row name="Thrust the plan may use" value={`${push.toFixed(1)} g`}>
                   <Range label="Thrust in g" value={push} min={1.6} max={7} step={0.1} onChange={setPush} />
-                  <p className="text-sm text-soft">{push > GIVES ? `More than the ${GIVES} g the motors can give. It may not make it.` : push < 1.8 ? "Careful and slow." : push > 4 ? "Little left over for the wind." : "Quick, with some left over for the wind."}</p>
+                  <p className="text-sm text-soft">{push > GIVES ? `More than the ${GIVES} g the motors can give. It may not make it.` : push < 1.8 ? "Careful and slow." : push > CLEARED ? `Courses are only cleared up to ${CLEARED} g. The line may clip a gate.` : "Quick, with some left over for the wind."}</p>
                 </Row>
                 <Row name="Pilot">
                   <input aria-label="Pilot" className="w-full bg-transparent py-1 text-lg outline-none placeholder:text-soft" placeholder="Your callsign" required maxLength={16} pattern=".*\S.*"
