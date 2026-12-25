@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+    <linearGradient id="line" x1="20" y1="170" x2="176" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ff7a1a" stop-opacity="0"/>
+      <stop offset=".45" stop-color="#ff7a1a"/>
+      <stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" rx="46" fill="#0b0908"/>
+  <!-- The line passes in front of the near post and behind the far one. -->
+  <path d="M132 60v84" stroke="#ff7a1a" stroke-width="13" stroke-linecap="round"/>
+  <path d="M22 168C70 164 96 132 108 104S146 60 172 58" fill="none" stroke="#0b0908" stroke-width="26"/>
+  <path d="M132 60 72 42v116l60-14" fill="none" stroke="#ff7a1a" stroke-width="13" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M22 168C70 164 96 132 108 104S146 60 172 58" fill="none" stroke="url(#line)" stroke-width="10" stroke-linecap="round"/>
+  <circle cx="172" cy="58" r="10" fill="#fff"/>
+</svg>
