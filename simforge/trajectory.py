@@ -18,6 +18,9 @@ MIN_LIFT = 0.35  # g of upward thrust. With less than this a gust can tip the dr
 MAX_RATE = 9.0  # rad/s
 PILOTS = {"steady": 1.6, "race": 2.5, "limit": 3.4}  # the most thrust each one uses, in g
 RATE = 200  # samples per second handed to the pilot
+REST_HEIGHT = 0.02  # metres from the ground to the middle of a drone that stands on it
+CLIMB_ACCEL = 5.0  # m/s^2 at takeoff. Gravity has to be able to stop the climb again
+SETTLE = 0.7  # seconds of hovering before the start
 
 
 @dataclass
@@ -153,4 +156,22 @@ def plan(course: Course, pace: float) -> Trajectory:
             break
         ramp *= 1.05
     passes = np.concatenate([gate_at[:-1] + lap * i for i in range(course.laps)] + [[lap * course.laps]])
-    return Trajectory(t=t, pos=s(u), vel=vel, acc=acc, jerk=jerk, gate_times=np.interp(passes, u, t), lap_time=lap)
+    motion = [s(u), vel, acc, jerk]
+    up, *climb = take_off(motion[0][0], pace)
+    pos, vel, acc, jerk = (np.vstack([a, b]) for a, b in zip([up, *climb], motion, strict=True))
+    return Trajectory(
+        t=np.arange(len(pos)) / RATE, pos=pos, vel=vel, acc=acc, jerk=jerk,
+        gate_times=np.interp(passes, u, t) + len(up) / RATE, lap_time=lap,
+    )
+
+
+def take_off(top: np.ndarray, pace: float) -> tuple[np.ndarray, ...]:
+    """Straight up from the ground to `top` with no jump in speed, then a moment to settle."""
+    height = top[2] - REST_HEIGHT
+    # A fifth of the spare thrust is kept for the drag of the climb and for leaning into the wind.
+    accel = min(CLIMB_ACCEL, 0.8 * (pace - 1) * G)
+    rise = math.sqrt(5.7735 * height / accel)  # the ease below peaks at 5.7735 height / rise^2
+    x = np.minimum(np.arange(0, rise + SETTLE, 1 / RATE) / rise, 1)
+    ease = Polynomial([0, 0, 0, 10, -15, 6])
+    out = [np.outer(np.where(x < 1, ease.deriv(k)(x), 0) / rise**k, [0, 0, height]) for k in (1, 2, 3)]
+    return top - np.outer(1 - ease(x), [0, 0, height]), *out

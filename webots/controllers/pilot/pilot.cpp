@@ -63,20 +63,8 @@ Flight readFlight(const std::string &file) {
   return f;
 }
 
-// The plan starts in the air. Before it, rise from the ground with no jump in speed, then settle.
-constexpr double RISE = 1.8, SETTLE = 0.7;
-
-Moment planAt(const Flight &f, const Vec &ground, double t) {
-  const Vec top = f.path.front().pos;
-  if (t < RISE + SETTLE) {
-    const double s = std::min(1.0, t / RISE), height = top.z - ground.z;
-    Moment m;
-    m.pos = {top.x, top.y, ground.z + height * s * s * s * (10 - 15 * s + 6 * s * s)};
-    m.vel.z = height * 30 * s * s * (1 - s) * (1 - s) / RISE;
-    m.acc.z = height * 60 * s * (1 - s) * (1 - 2 * s) / (RISE * RISE);
-    return m;
-  }
-  const double at = (t - RISE - SETTLE) * f.rate;
+Moment planAt(const Flight &f, double t) {
+  const double at = t * f.rate;
   const size_t i = static_cast<size_t>(at);
   if (i + 1 >= f.path.size()) {
     Moment end;
@@ -194,7 +182,7 @@ int main(int, char **argv) {
   }
 
   std::unique_ptr<Pilot> pilot;
-  Vec ground, last;
+  Vec last;
   double begin = 0;
   while (robot.step(step) != -1) {
     const double *p = gps->getValues(), *q = imu->getQuaternion(), *w = gyro->getValues();
@@ -207,14 +195,14 @@ int main(int, char **argv) {
                        {2 * (x * z + s * y), 2 * (y * z - s * x), 1 - 2 * (x * x + y * y)}};
     if (!pilot) {
       pilot = std::make_unique<Pilot>(flight.drone, std::atan2(body.x.y, body.x.x));
-      ground = last = pos;
+      last = pos;
       begin = robot.getTime();
     }
     const double dt = step / 1000.0;
     const Vec vel = (pos - last) * (1 / dt);
     last = pos;
     const auto thrust =
-      pilot->thrusts(planAt(flight, ground, robot.getTime() - begin), pos, vel, body, {w[0], w[1], w[2]}, dt);
+      pilot->thrusts(planAt(flight, robot.getTime() - begin), pos, vel, body, {w[0], w[1], w[2]}, dt);
     for (int i = 0; i < 4; ++i)
       motors[i]->setVelocity(std::sqrt(std::max(0.0, thrust[i]) / flight.drone.thrustPerSpeed2));
   }

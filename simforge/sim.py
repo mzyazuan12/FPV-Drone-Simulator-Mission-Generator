@@ -27,7 +27,6 @@ MAX_THRUST = 9.0  # N per motor
 THRUST_PER_SPEED2 = MAX_THRUST / MAX_SPEED**2
 TORQUE_PER_THRUST = 0.012  # metres
 MOTOR_ACCEL = 60000.0  # rad/s^2. Webots spins a propeller up as if it had an inertia of 1, so this is its torque
-GROUND_TIME = 2.5  # seconds the pilot takes to rise and settle before the plan starts
 
 templates = jinja2.Environment(
     loader=jinja2.FileSystemLoader(Path(__file__).parent), trim_blocks=True, lstrip_blocks=True,
@@ -67,7 +66,7 @@ def fly(course: Course, pace: float) -> Iterator[dict]:
         rules_file.write_text(json.dumps({
             **course.model_dump(include={"gates", "pylons", "laps", "gate_size", "gusts", "seed"}),
             "wind": course.wind, "drag": DRAG, "telemetry": str(telemetry),
-            "time_limit": GROUND_TIME + float(flight.t[-1]) + 5,
+            "time_limit": float(flight.t[-1]) + 5,
         }))
         ahead = flight.pos[np.argmax(np.linalg.norm(flight.pos - flight.pos[0], axis=1) > 0.5)] - flight.pos[0]
         start = (flight.pos[0, 0], flight.pos[0, 1], math.atan2(ahead[1], ahead[0]))
