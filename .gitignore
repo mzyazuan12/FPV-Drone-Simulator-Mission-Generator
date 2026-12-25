@@ -17,3 +17,4 @@ next-env.d.ts
 webots/controllers/pilot/build/
 webots/controllers/pilot/pilot
 webots/worlds/
+.vercel/

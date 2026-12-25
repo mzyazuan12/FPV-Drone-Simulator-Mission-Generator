@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
 
+import { API } from "@/lib/api";
 import { fill } from "@/lib/fill";
 import { Flight } from "@/lib/flight";
 import { giveBrief } from "@/lib/handoff";
@@ -14,6 +15,8 @@ import type { Recording } from "@/lib/types";
 import { around, beside, chase, onboard } from "@/world/shots";
 import { Shot } from "@/world/stage";
 import { type Look, World } from "@/world/world";
+
+const RACE = API ? "Make a race" : "Watch a race";
 
 const CHAPTERS = [
   ["top", "SimForge", 230], ["write", "Write it", 340], ["line", "The line", 300], ["fly", "The flight", 380],
@@ -272,7 +275,7 @@ export default function Home() {
         <a className="name under" href="#top">SimForge</a>
         <a className="under spare" href="#how" aria-current={chapter === "how" || undefined}>How it works</a>
         <a className="under" href={REPO}>GitHub</a>
-        <Link className="under" href="/forge">Make a race</Link>
+        <Link className="under" href="/forge">{RACE}</Link>
       </header>
       <nav className="rail" aria-label="Chapters">
         {CHAPTERS.map(([id, name]) => (
@@ -293,7 +296,7 @@ export default function Home() {
                 <div className="hero-foot">
                   <p className="lede">Describe a drone race in plain English. SimForge lays out the course, finds the fastest way round and flies it in a physics simulator.</p>
                   <p className="aside">This flight is a recording from the simulator, in slow motion. Every position, turn and gust you see is what it measured.</p>
-                  <Link className="press" href="/forge" {...fill}>Make a race</Link>
+                  <Link className="press" href="/forge" {...fill}>{RACE}</Link>
                 </div>
               </div>
               <div className="left low" data-from="0.55" data-to="1">
@@ -378,15 +381,26 @@ export default function Home() {
 
           <section className="ch" id="start" style={{ "--h": CHAPTERS[6][2] } as CSSProperties}>
             <div className="stage">
-              <form className="ask" data-from="0" data-to="1" onSubmit={(e) => { e.preventDefault(); if (!ready) return; giveBrief(brief.trim()); router.push("/forge"); }}>
-                <label className="text-soft" htmlFor="brief">What should the race be like?</label>
-                <textarea id="brief" value={brief} maxLength={600} onChange={(e) => setBrief(e.target.value)} placeholder="Three quick laps indoors, tight hairpins, no wind"
-                  onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />
-                <div className="mt-6 flex flex-wrap items-center gap-4">
-                  <button className="press" disabled={!ready} {...fill}>Build this course</button>
-                  <Link className="under" href="/forge">Or open the workshop</Link>
+              {API ? (
+                <form className="ask" data-from="0" data-to="1" onSubmit={(e) => { e.preventDefault(); if (!ready) return; giveBrief(brief.trim()); router.push("/forge"); }}>
+                  <label className="text-soft" htmlFor="brief">What should the race be like?</label>
+                  <textarea id="brief" value={brief} maxLength={600} onChange={(e) => setBrief(e.target.value)} placeholder="Three quick laps indoors, tight hairpins, no wind"
+                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); e.currentTarget.form!.requestSubmit(); } }} />
+                  <div className="mt-6 flex flex-wrap items-center gap-4">
+                    <button className="press" disabled={!ready} {...fill}>Build this course</button>
+                    <Link className="under" href="/forge">Or open the workshop</Link>
+                  </div>
+                </form>
+              ) : (
+                <div className="ask" data-from="0" data-to="1">
+                  <h2>Fly your own</h2>
+                  <p className="mt-4 max-w-[34em] text-soft">This site plays races recorded in the simulator. To describe your own and fly it, run SimForge on your computer.</p>
+                  <div className="mt-6 flex flex-wrap items-center gap-4">
+                    <a className="press" href={`${REPO}#get-started`} {...fill}>Run SimForge</a>
+                    <Link className="under" href="/forge">Watch the recorded races</Link>
+                  </div>
                 </div>
-              </form>
+              )}
             </div>
           </section>
         </main>
