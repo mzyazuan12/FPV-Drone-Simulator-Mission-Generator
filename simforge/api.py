@@ -9,6 +9,7 @@ from typing import Annotated, Any
 import numpy as np
 import socketio
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from openai import OpenAIError
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from pymongo.errors import PyMongoError
@@ -89,6 +90,12 @@ def worker_only(authorization: Annotated[str, Header()] = "") -> None:
 async def no_database(_: Request, error: PyMongoError):
     log.error("MongoDB: %s", error)
     return JSONResponse({"detail": "The database is not answering. Try again in a moment"}, 503)
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_request(_: Request, error: RequestValidationError):
+    problems = [f"{'.'.join(map(str, e['loc'][1:])) or 'request'}: {e['msg']}" for e in error.errors()]
+    return JSONResponse({"detail": "; ".join(problems)}, 422)
 
 
 def shown(document: dict) -> dict:
