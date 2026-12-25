@@ -10,7 +10,7 @@ import numpy as np
 import socketio
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
-from openai import OpenAIError
+from openai import BadRequestError, OpenAIError
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from pymongo.errors import PyMongoError
 from starlette.concurrency import run_in_threadpool
@@ -130,6 +130,8 @@ def create_course(new: NewCourse, db: Db):
             spec, course, tries = design(new.brief, new.image, seed)
     except (CourseError, BriefError) as error:
         raise HTTPException(422, f"That could not be turned into a track: {error}") from error
+    except BadRequestError as error:
+        raise HTTPException(422, f"The language model refused this request: {error.message}") from error
     except OpenAIError as error:
         log.error("Language model: %s", error)
         raise HTTPException(

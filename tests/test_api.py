@@ -1,5 +1,6 @@
 """The API and the simulator worker together, on a real MongoDB. Only Webots and the language model are left out."""
 
+import httpx
 import openai
 import pytest
 from fastapi.testclient import TestClient
@@ -115,7 +116,6 @@ def test_nobody_gets_in_when_no_token_is_set(web, monkeypatch):
     assert web.post("/internal/races/x/status", headers={"Authorization": "Bearer "}).status_code == 401
 
 
-def test_a_model_that_is_down_says_so(web, monkeypatch):
 def test_a_watcher_hears_that_a_race_was_abandoned(web, course, db, monkeypatch):
     race = web.post(f"/api/courses/{course['id']}/races", json={"callsign": "a", "push": 2}).json()
     silent = {"status": "flying", "tries": store.MAX_TRIES, "seen": store.now() - store.LEASE * 2}
@@ -140,6 +140,7 @@ def test_a_model_that_refuses_a_request_is_quoted(web, monkeypatch):
     assert "not answering" not in reply.json()["detail"]
 
 
+def test_a_model_that_is_down_says_so(web, monkeypatch):
     # A port nothing listens on, so this is a real refused connection.
     dead = openai.OpenAI(base_url="http://127.0.0.1:9/v1", api_key="none", max_retries=0)
     monkeypatch.setattr(brief, "client", lambda: dead)
