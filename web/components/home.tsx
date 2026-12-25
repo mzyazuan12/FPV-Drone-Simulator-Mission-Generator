@@ -255,7 +255,7 @@ export default function Home() {
     };
   }, [race]);
 
-  const spec = race?.course.spec;
+  const ready = brief.trim().length >= 3;
   const picked = race?.flights[chosen].race;
   return (
     <div ref={root}>
@@ -280,7 +280,7 @@ export default function Home() {
         ))}
       </nav>
 
-      {race && spec && picked && (
+      {race && picked && (
         <main className="relative">
           <section className="ch" id="top" style={{ "--h": CHAPTERS[0][2] } as CSSProperties}>
             <div className="stage">
@@ -309,7 +309,7 @@ export default function Home() {
               </div>
               <div className="right low" data-from="0.16" data-to="1">
                 <dl className="rows form">
-                  {rows(spec).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
+                  {rows(race.course).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}
                 </dl>
               </div>
             </div>

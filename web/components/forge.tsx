@@ -261,7 +261,7 @@ export default function Forge() {
             {editing ? (
               <div className="mt-6"><Settings key={page.id} spec={page.spec} busy={building !== null} onBuild={(spec) => create({ spec })} /></div>
             ) : (
-              <dl className="rows mt-6">{rows(page.spec).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+              <dl className="rows mt-6">{rows(page).map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
             )}
             {online && (
               <button className="under mt-4" onClick={() => setEditing(!editing)}>{editing ? "Close the settings" : "Change the course"}</button>

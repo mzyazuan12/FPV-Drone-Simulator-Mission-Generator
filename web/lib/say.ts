@@ -1,4 +1,4 @@
-import type { Move, Race, Spec } from "./types";
+import type { Move, Race, Track } from "./types";
 
 export const REPO = "https://github.com/mzyazuan12/FPV-Drone-Simulator-Mission-Generator";
 
@@ -14,14 +14,14 @@ export const seconds = (s: number) => {
   return whole ? `${whole}:${(s % 60).toFixed(2).padStart(5, "0")}` : s.toFixed(2);
 };
 
-/** A spec as the rows of a form. */
-export const rows = (spec: Spec): [string, string][] => [
+/** What was asked for, as the rows of a form. */
+export const rows = ({ spec, course }: Pick<Track, "spec" | "course">): [string, string][] => [
   ["Venue", title(spec.venue)],
   ["Laps", String(spec.laps)],
   ["Wind", spec.venue === "stadium" && spec.wind_kts ? `${spec.wind_kts} kt from ${spec.wind_from}, ${spec.gusts}` : "None"],
   ["Spacing", title(spec.spacing)],
   ["Gate size", title(spec.gate_size)],
-  ["Poles", String(spec.pylons)],
+  ["Poles", course.pylons.length < spec.pylons ? `${course.pylons.length}, with no room for ${spec.pylons}` : String(spec.pylons)],
   ["Track", spec.sections.map((s) => MOVE_NAMES[s.move].toLowerCase()).join(", ")],
 ];
 
