@@ -4,6 +4,7 @@ import json
 import math
 import os
 import shutil
+import signal
 import subprocess
 import tempfile
 import time
@@ -26,6 +27,7 @@ MAX_SPEED = 2500.0  # rad/s
 MAX_THRUST = 9.0  # N per motor
 THRUST_PER_SPEED2 = MAX_THRUST / MAX_SPEED**2
 TORQUE_PER_THRUST = 0.012  # metres
+SILENCE = 40.0  # real seconds without news before Webots counts as stuck. Shorter than a worker's lease on a race
 MOTOR_ACCEL = 60000.0  # rad/s^2. Webots spins a propeller up as if it had an inertia of 1, so this is its torque
 
 templates = jinja2.Environment(
@@ -86,21 +88,27 @@ def watch(world_file: Path, telemetry: Path) -> Iterator[dict]:
     with log.open("w") as out, telemetry.open() as lines:
         webots = subprocess.Popen(command, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
         try:
-            part = ""
+            part, heard = "", time.monotonic()
             while True:
                 stopped = webots.poll() is not None
                 part += lines.readline()
                 if part.endswith("\n"):
                     event = json.loads(part)
-                    part = ""
+                    part, heard = "", time.monotonic()
                     yield event
                     if event["event"] == "result":
                         return
                 elif stopped:
                     raise SimError(f"Webots stopped early:\n{log.read_text()[-2000:]}")
+                elif time.monotonic() - heard > SILENCE:
+                    raise SimError(f"Webots said nothing for {SILENCE:.0f} s:\n{log.read_text()[-2000:]}")
                 else:
                     time.sleep(0.02)
         finally:
             if webots.poll() is None:
-                os.killpg(webots.pid, 15)
-            webots.wait()
+                os.killpg(webots.pid, signal.SIGTERM)
+            try:
+                webots.wait(5)
+            except subprocess.TimeoutExpired:
+                os.killpg(webots.pid, signal.SIGKILL)
+                webots.wait()

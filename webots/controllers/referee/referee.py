@@ -41,7 +41,10 @@ def in_gate(gate: dict, p: list[float]) -> tuple[float, float]:
 def nearest(rules: dict, p: list[float]) -> str:
     if p[2] < 0.1:
         return "the ground"
-    solids = [(math.dist(p, [g["x"], g["y"], g["z"]]), f"gate {i}") for i, g in enumerate(rules["gates"], 1)]
+    solids = []
+    for i, gate in enumerate(rules["gates"], 1):
+        along, aside = in_gate(gate, p)
+        solids.append((math.hypot(along, aside - rules["gate_size"] / 2), f"gate {i}"))
     solids += [(math.dist(p[:2], [o["x"], o["y"]]), f"pylon {i}") for i, o in enumerate(rules["pylons"], 1)]
     return min(solids)[1]
 
