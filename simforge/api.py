@@ -53,7 +53,7 @@ class NewRace(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     callsign: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=16)]
-    push: float = Field(ge=1.3, le=5.5, description="The most thrust the pilot may use, in g")
+    push: float = Field(ge=1.3, le=7, description="The most thrust the plan may use, in g. The motors can give 5.9")
 
 
 class Chunk(BaseModel):

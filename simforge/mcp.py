@@ -36,8 +36,8 @@ async def create_course(spec: RaceSpec) -> dict:
 async def fly(course_id: str, callsign: str, push: float) -> dict:
     """Fly a whole race in the Webots physics simulator and return the result.
 
-    `push` is the most thrust the pilot may use, from 1.3 to 5.5 g. More is faster, until the drone can no longer hold
-    its line and crashes.
+    `push` is the most thrust the plan may use, from 1.3 to 7 g. The motors can give 5.9. More is faster, until the
+    drone cannot hold its line and crashes.
     """
     race = await call("POST", f"/api/courses/{course_id}/races", callsign=callsign, push=push)
     for _ in range(WAIT):
