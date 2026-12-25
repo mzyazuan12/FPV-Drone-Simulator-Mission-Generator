@@ -138,13 +138,15 @@ private:
   }
 
   // Shares thrust and torque out over the motors. When they cannot give everything, tilting comes first because it
-  // decides where the drone goes, then thrust, then yaw.
+  // decides where the drone goes, then thrust, then yaw. Tilting hard with little thrust spins every motor up, which
+  // would throw the drone off its line, so it may not ask for more than it takes to hover.
   std::array<double, 4> mix(double thrust, const Vec &torque) const {
     std::array<double, 4> tilt, out;
     for (int i = 0; i < 4; ++i)
       tilt[i] = (torque.x / d.motors[i].y - torque.y / d.motors[i].x) / 4;
     const auto [low, high] = std::minmax_element(tilt.begin(), tilt.end());
-    const double fit = std::min(1.0, d.maxThrust / std::max(1e-9, *high - *low));
+    const double most = std::max(thrust, d.mass * d.gravity) / 4;
+    const double fit = std::min({1.0, d.maxThrust / std::max(1e-9, *high - *low), most / std::max(1e-9, -*low)});
     const double base = std::clamp(thrust / 4, -*low * fit, d.maxThrust - *high * fit);
     double room = d.maxThrust;
     for (int i = 0; i < 4; ++i) {

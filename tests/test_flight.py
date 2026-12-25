@@ -1,12 +1,17 @@
 """Real races in Webots. They only run where Webots is installed, which is the simulator's Docker image."""
 
+import json
 import shutil
+from pathlib import Path
 
 import pytest
 from test_course import SPEC
 
 from simforge.course import build
 from simforge.sim import WEBOTS, fly
+from simforge.spec import Course
+
+FLIP = Course.model_validate(json.loads(Path(__file__).with_name("flip_course.json").read_text()))
 
 pytestmark = pytest.mark.skipif(not shutil.which("webots"), reason="Webots is not installed")
 
@@ -35,6 +40,14 @@ def test_more_push_is_really_faster():
     slow, fast = race(1.6, **calm)[-1], race(3.4, **calm)[-1]
     assert slow["outcome"] == fast["outcome"] == "finished"
     assert min(fast["laps"]) < min(slow["laps"])
+
+
+def test_turning_over_with_little_thrust_in_violent_wind():
+    # Between gates 1 and 2 the drone has to swing from one side to the other while the plan needs almost no thrust.
+    # The motors once answered with seven times that thrust, which threw it off the line. These gusts showed it.
+    for seed in (3, 6):
+        result = list(fly(FLIP.model_copy(update={"seed": seed}), 2.5))[-1]
+        assert result["outcome"] == "finished", result["reason"]
 
 
 def test_a_drone_that_hits_something_is_out():
