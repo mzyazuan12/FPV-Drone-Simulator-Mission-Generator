@@ -38,7 +38,7 @@ def test_random_specs_become_safe_courses():
             built.append((spec, build(spec, seed)))
         except CourseError as error:
             refused.append(str(error))
-    # 392 of 400 could be built when this was measured. A refusal has to say why.
+    # 391 of 400 could be built when this was measured. A refusal has to say why.
     assert len(refused) <= 2 and all(refused)
 
     for spec, course in built:
