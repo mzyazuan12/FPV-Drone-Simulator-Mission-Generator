@@ -58,7 +58,7 @@ def referee(robot: Supervisor, rules: dict, say) -> None:
     while robot.step(int(robot.getBasicTimeStep())) != -1:
         t, p, v = robot.getTime(), drone.getPosition(), drone.getVelocity()[:3]
         air = wind.step(dt)
-        flow = [a - b for a, b in zip(air, v)]
+        flow = [a - b for a, b in zip(air, v, strict=True)]
         push = rules["drag"] * math.hypot(*flow)
         drone.addForce([push * f for f in flow], False)
 
@@ -84,13 +84,13 @@ def referee(robot: Supervisor, rules: dict, say) -> None:
         touched = drone.getContactPoints(True) if airborne else []
         outcome = None
         if passed == len(order):
-            outcome = dict(outcome="finished", reason=f"Flew all {rules['laps']} laps")
+            outcome, reason = "finished", f"Flew all {rules['laps']} laps"
         elif touched:
-            outcome = dict(outcome="crashed", reason=f"Hit {nearest(rules, list(touched[0].point))}")
+            outcome, reason = "crashed", f"Hit {nearest(rules, list(touched[0].point))}"
         elif t > rules["time_limit"]:
-            outcome = dict(outcome="missed", reason=f"Never flew through gate {gate + 1} on lap {passed // len(gates) + 1}")
+            outcome, reason = "missed", f"Never flew through gate {gate + 1} on lap {passed // len(gates) + 1}"
         if outcome:
-            say(event="result", t=round(t, 3), laps=laps, gates_passed=passed, **outcome)
+            say(event="result", t=round(t, 3), laps=laps, gates_passed=passed, outcome=outcome, reason=reason)
             return
         last = p
 

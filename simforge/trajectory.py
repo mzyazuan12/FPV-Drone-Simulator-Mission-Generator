@@ -6,16 +6,15 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.polynomial import Polynomial
 from scipy.interpolate import BPoly
-from scipy.optimize import minimize
+from scipy.optimize import Bounds, minimize
 
 from .spec import Course
 
 G = 9.81
-MASS = 0.62  # kg, must match RaceQuad.proto
-DRAG = 0.0085  # N per (m/s)^2, must match the referee
-RUN_UP = 7.0  # metres of track between the start and gate 1
+MASS = 0.62  # kg
+DRAG = 0.0085  # N per (m/s)^2
 EASE = Polynomial([0, 0, 0, 0, 35, -84, 70, -20])  # 0 to 1 with no jump in speed, acceleration or jerk
-MIN_THRUST = 0.3  # g. Below this the drone has no thrust left to steer with
+MIN_LIFT = 0.35  # g of upward thrust. With less than this a gust can tip the drone over
 MAX_RATE = 9.0  # rad/s
 PILOTS = {"steady": 1.6, "race": 2.5, "limit": 3.4}  # the most thrust each one uses, in g
 RATE = 200  # samples per second handed to the pilot
@@ -79,30 +78,30 @@ def sample(knots: np.ndarray, d: np.ndarray, per_leg: int) -> list[np.ndarray]:
     return [basis(x, k) @ ends / d[..., None, None] ** k for k in (1, 2, 3)]
 
 
-def effort(vel: np.ndarray, acc: np.ndarray, jerk: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Thrust in g, and how fast the drone has to rotate in rad/s, to follow this motion."""
-    speed = np.linalg.norm(vel, axis=-1, keepdims=True)
-    need = acc + [0, 0, G] + DRAG / MASS * speed * vel
+def effort(vel: np.ndarray, acc: np.ndarray, jerk: np.ndarray, wind: np.ndarray) -> tuple[np.ndarray, ...]:
+    """Thrust and upward thrust in g, and how fast the drone has to rotate in rad/s, to follow this motion."""
+    air = vel - wind
+    need = acc + [0, 0, G] + DRAG / MASS * np.linalg.norm(air, axis=-1, keepdims=True) * air
     thrust = np.linalg.norm(need, axis=-1)
     up = need / np.maximum(thrust, 1e-6)[..., None]
     sideways = jerk - (jerk * up).sum(axis=-1, keepdims=True) * up
-    return thrust / G, np.linalg.norm(sideways, axis=-1) / np.maximum(thrust, 1e-6)
+    return thrust / G, need[..., 2] / G, np.linalg.norm(sideways, axis=-1) / np.maximum(thrust, 1e-6)
 
 
-def excess(vel: np.ndarray, acc: np.ndarray, jerk: np.ndarray, pace: float) -> np.ndarray:
+def excess(vel: np.ndarray, acc: np.ndarray, jerk: np.ndarray, wind: np.ndarray, pace: float) -> np.ndarray:
     """How far each moment goes past what the drone can do. Zero or less means it can be flown."""
-    thrust, rate = effort(vel, acc, jerk)
-    return np.max([thrust - pace, MIN_THRUST - thrust, (rate - MAX_RATE) / MAX_RATE], axis=0)
+    thrust, lift, rate = effort(vel, acc, jerk, wind)
+    return np.max([thrust - pace, MIN_LIFT - lift, (rate - MAX_RATE) / MAX_RATE], axis=0)
 
 
-def fastest_lap(points: np.ndarray, pace: float) -> tuple[BPoly, np.ndarray]:
-    """The quickest lap `pace` g allows, and the moment it passes each gate."""
+def fastest_lap(points: np.ndarray, wind: np.ndarray, pace: float) -> tuple[BPoly, np.ndarray]:
+    """The quickest lap `pace` g allows in this average wind, and the moment it passes each gate."""
     n = len(points)
     legs = np.linalg.norm(np.roll(points, -1, axis=0) - points, axis=1)
     nudge = 1e-6 * np.vstack([np.zeros(n), np.eye(n)])
 
     def over(d, per_leg):
-        return np.maximum(0, excess(*sample(smooth_lap(points, d), d, per_leg), pace))
+        return np.maximum(0, excess(*sample(smooth_lap(points, d), d, per_leg), wind, pace))
 
     def cost(log_d):
         d = np.exp(log_d + nudge)
@@ -110,8 +109,9 @@ def fastest_lap(points: np.ndarray, pace: float) -> tuple[BPoly, np.ndarray]:
         return c[0], (c[1:] - c[0]) / 1e-6
 
     # No leg is ever flown outside 1.5 to 40 m/s.
-    limits = list(zip(np.log(legs / 40.0), np.log(legs / 1.5)))
-    d = np.exp(minimize(cost, np.log(legs / 6.0), jac=True, method="L-BFGS-B", bounds=limits, options={"maxiter": 60}).x)
+    limits = Bounds(np.log(legs / 40.0), np.log(legs / 1.5))
+    best = minimize(cost, np.log(legs / 6.0), jac=True, method="L-BFGS-B", bounds=limits, options={"maxiter": 60})
+    d = np.exp(best.x)
     # The optimiser may go slightly past the limit, so slow the lap down until it holds everywhere.
     while over(d[None], 60).any():
         d *= 1.01
@@ -122,9 +122,10 @@ def fastest_lap(points: np.ndarray, pace: float) -> tuple[BPoly, np.ndarray]:
 
 def plan(course: Course, pace: float) -> Trajectory:
     points = np.array([[g.x, g.y, g.z] for g in course.gates])
-    s, gate_at = fastest_lap(points, pace)
-    lap, speed = gate_at[-1], np.linalg.norm(s(0, 1))
-    lead = min(RUN_UP / speed, lap / 4)
+    wind = np.array(course.wind)
+    s, gate_at = fastest_lap(points, wind, pace)
+    lap = gate_at[-1]
+    lead = course.run_up / np.linalg.norm(s(0, 1))
 
     # Launch and braking follow the same path as a lap, only slower, so a clear lap means a clear race.
     # `u` is the place on the lap. It eases from standing still to full speed over `ramp` seconds and back.
@@ -144,7 +145,7 @@ def plan(course: Course, pace: float) -> Trajectory:
         u1, u2, u3 = u1[:, None], u2[:, None], u3[:, None]
         vel, acc = d1 * u1, d2 * u1**2 + d1 * u2
         jerk = d3 * u1**3 + 3 * d2 * u1 * u2 + d1 * u3
-        if cruise > 0 and not (excess(vel, acc, jerk, pace) > 1e-3).any():
+        if cruise > 0 and not (excess(vel, acc, jerk, wind, pace) > 1e-3).any():
             break
         ramp *= 1.05
     passes = np.concatenate([gate_at[:-1] + lap * i for i in range(course.laps)] + [[lap * course.laps]])

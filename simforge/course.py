@@ -1,22 +1,27 @@
 """Lays a RaceSpec out on the ground as a closed loop of gates."""
 
 import math
+from typing import get_args
 
 import numpy as np
 
-from .spec import Course, Gate, Pylon, RaceSpec
+from .spec import Compass, Course, Gate, Pylon, RaceSpec, wind_vector
 from .trajectory import PILOTS, fastest_lap
 
 SPACING = {"tight": 7.0, "medium": 10.0, "open": 14.0}
 GATE_SIZE = {"small": 1.5, "standard": 2.0, "large": 2.8}
 # Half the length, half the width and the ceiling of the space gates may use, in metres.
 VENUE = {"stadium": (52.0, 34.0, 16.0), "gymnasium": (28.0, 18.0, 9.0)}
+COMPASS = get_args(Compass)
+GUSTS = {"steady": 0.0, "gusty": 0.5, "violent": 1.0}
 # Heading change and height change over a whole section.
 SHAPE = {
     "straight": (0, 0), "left": (90, 0), "right": (-90, 0), "hairpin_left": (180, 0),
     "hairpin_right": (-180, 0), "slalom": (0, 0), "climb": (0, 4.5), "dive": (0, -4.5), "spiral": (360, 5.0),
 }
+RUN_UPS = (7.0, 6.0, 8.0, 5.0, 9.0, 4.0)  # metres from the launch spot to gate 1, best first
 SLALOM_OFFSET = 0.28  # of the spacing, to each side
+SQUARE = 0.75  # the least a line may point through a gate, as a cosine
 CLEARANCE = 0.45  # metres kept between the middle of the drone and anything solid
 
 
@@ -62,11 +67,13 @@ def spread(points: np.ndarray, spec: RaceSpec) -> np.ndarray:
         p[:, :2] -= (p[:, :2].max(axis=0) + p[:, :2].min(axis=0)) / 2
         d = p[:, None] - p[None]
         dist = np.linalg.norm(d, axis=2) + np.eye(n) * 1e9
-        gap = np.abs(np.subtract.outer(np.arange(n), np.arange(n)))
+        order = np.subtract.outer(np.arange(n), np.arange(n))
+        gap = np.abs(order)
         want = np.where(np.minimum(gap, n - gap) == 1, 0.75 * step, size * 1.9)
         push = np.maximum(0, want - dist)
-        # Gates right on top of each other have no direction to move apart in, so use a fixed one.
-        way = np.where(dist[..., None] > 1e-6, d / np.maximum(dist, 1e-6)[..., None], [0.0, 0.0, 1.0])
+        # Gates right on top of each other have no direction to move apart in, so the later one goes up.
+        apart = np.sign(order)[..., None] * [0.0, 0.0, 1.0]
+        way = np.where(dist[..., None] > 1e-6, d / np.maximum(dist, 1e-6)[..., None], apart)
         p += 0.25 * (push[..., None] * way).sum(axis=1)
         p = np.clip(p, [-half_x, -half_y, low], [half_x, half_y, high])
         if push.max() < 0.05:
@@ -74,16 +81,36 @@ def spread(points: np.ndarray, spec: RaceSpec) -> np.ndarray:
     return p
 
 
-def gates_on(points: np.ndarray) -> tuple[list[Gate], np.ndarray]:
-    """Turn each gate square to the racing line. Also returns every pilot's line, joined together."""
-    lines = []
+def gates_on(points: np.ndarray, wind: np.ndarray) -> tuple[list[Gate], np.ndarray, np.ndarray, np.ndarray]:
+    """Turn each gate to face the racing lines.
+
+    Also returns every pilot's line joined together, where they would launch for each of the RUN_UPS, and how squarely
+    the worst of them meets each gate, from 0 for edge-on to 1 for straight through.
+    """
+    lines, launches, ways = [], [], []
     for pace in PILOTS.values():
-        s, gate_at = fastest_lap(points, pace)
+        s, gate_at = fastest_lap(points, wind, pace)
         lines.append(s(np.arange(0, gate_at[-1], 0.01)))
-        if pace == PILOTS["race"]:
-            flow = s(gate_at[:-1], 1)
-    gates = [Gate(x=p[0], y=p[1], z=p[2], yaw=math.atan2(f[1], f[0])) for p, f in zip(points, flow)]
-    return gates, np.vstack(lines)
+        launches.append(s(-np.array(RUN_UPS) / np.linalg.norm(s(0, 1))))
+        v = s(gate_at[:-1], 1)
+        ways.append(v / np.linalg.norm(v, axis=1, keepdims=True))
+    mean = np.sum(ways, axis=0)
+    yaw = np.arctan2(mean[:, 1], mean[:, 0])
+    facing = np.stack([np.cos(yaw), np.sin(yaw), np.zeros(len(yaw))], axis=1)
+    gates = [Gate(x=p[0], y=p[1], z=p[2], yaw=a) for p, a in zip(points, yaw, strict=True)]
+    return gates, np.vstack(lines), np.stack(launches, axis=1), (np.array(ways) * facing).sum(axis=2).min(axis=0)
+
+
+def open_above(launches: np.ndarray, gates: list[Gate], size: float) -> bool:
+    """Whether a drone can rise from the ground to each of these places without touching a gate."""
+    for g in gates:
+        r = launches - [g.x, g.y, g.z]
+        along = r[:, 0] * math.cos(g.yaw) + r[:, 1] * math.sin(g.yaw)
+        aside = np.abs(r[:, 1] * math.cos(g.yaw) - r[:, 0] * math.sin(g.yaw)) - size / 2
+        in_the_way = np.hypot(along, np.maximum(aside, 0)) < 2 * CLEARANCE
+        if (in_the_way & (r[:, 2] > -size / 2 - CLEARANCE)).any():
+            return False
+    return True
 
 
 def clashes(line: np.ndarray, gates: list[Gate], size: float) -> dict[int, np.ndarray]:
@@ -125,26 +152,33 @@ def build(spec: RaceSpec, seed: int = 0) -> Course:
     rng = np.random.default_rng(seed)
     size = GATE_SIZE[spec.gate_size]
     half = np.array(VENUE[spec.venue][:2])
+    wind_kts = 0 if spec.venue == "gymnasium" else spec.wind_kts
+    wind_from_deg = COMPASS.index(spec.wind_from) * 45
+    wind = np.array(wind_vector(wind_kts, wind_from_deg))
     shape = walk(spec)
     shape[:, :2] -= (shape[:, :2].max(axis=0) + shape[:, :2].min(axis=0)) / 2
     shape[:, :2] *= min(1, (half / np.maximum(shape[:, :2].max(axis=0), 1e-6)).min())
-    # Nudging gates off the line usually clears a track. When it goes in circles, start again a little differently.
-    for restart in range(8):
-        points = shape + rng.normal(0, 0.8 * restart, shape.shape)
+    # Nudging gates off the line usually clears a track. When it goes in circles, start again wider.
+    for restart in range(5):
+        points = shape * (1 + 0.15 * restart) + rng.normal(0, 0.8 * restart, shape.shape)
         for _ in range(12):
             points = spread(points, spec)
-            gates, line = gates_on(points)
+            gates, line, launches, square = gates_on(points, wind)
             hit = clashes(line, gates, size)
-            if not hit and line[:, 2].min() > CLEARANCE:
+            skewed = square < SQUARE
+            run_up = next((r for r, at in zip(RUN_UPS, launches, strict=True) if open_above(at, gates, size)), None)
+            if not hit and not skewed.any() and run_up and line[:, 2].min() > CLEARANCE:
                 return Course(
-                    name=spec.name, venue=spec.venue, laps=spec.laps, gate_size=size, gates=gates,
+                    name=spec.name, venue=spec.venue, laps=spec.laps, gate_size=size, gates=gates, run_up=run_up,
                     pylons=place_pylons(spec, line, gates, rng),
-                    wind_kts=0 if spec.venue == "gymnasium" else spec.wind_kts,
-                    wind_from_deg=spec.wind_from_deg, gusts=spec.gusts, seed=seed,
+                    wind_kts=wind_kts, wind_from_deg=wind_from_deg, gusts=GUSTS[spec.gusts], seed=seed,
                 )
             for i, away in hit.items():
                 points[i] += away / max(np.linalg.norm(away), 1e-6) * 0.9
-            if not hit:
-                points[:, 2] += 0.5
+            # A gate between its neighbours is met more squarely.
+            between = (np.roll(points, 1, axis=0) + np.roll(points, -1, axis=0)) / 2
+            points[skewed] += 0.4 * (between - points)[skewed]
+            if not hit and not skewed.any():
+                points += rng.normal(0, 0.5, points.shape) + [0, 0, 0.5]
             points[:, :2] *= 1.02
     raise CourseError("this track crosses itself too tightly to fly. Try wider spacing or fewer gates")

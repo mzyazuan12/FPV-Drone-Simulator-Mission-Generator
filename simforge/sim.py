@@ -14,10 +14,9 @@ import jinja2
 import numpy as np
 
 from .spec import Course
-from .trajectory import DRAG, G, MASS, RATE, plan
+from .trajectory import DRAG, MASS, RATE, G, plan
 
 WEBOTS = Path(__file__).resolve().parent.parent / "webots"
-KNOT = 0.514444  # metres per second
 BAR = 0.12  # thickness of a gate's frame, in metres
 ARM = 0.09  # metres from the middle of the drone to a motor, along x and along y
 # x, y and which way the motor's drag turns the drone.
@@ -58,17 +57,16 @@ def fly(course: Course, pace: float) -> Iterator[dict]:
     run = Path(tempfile.mkdtemp(prefix="race-"))
     world_file = WEBOTS / "worlds" / f"{run.name}.wbt"
     flight_file, rules_file, telemetry = run / "flight.txt", run / "rules.json", run / "telemetry.ndjson"
+    world_file.parent.mkdir(exist_ok=True)
     try:
-        drone = [MASS, G, DRAG, THRUST_PER_SPEED2, TORQUE_PER_THRUST, MAX_THRUST, *INERTIA, *np.ravel(MOTORS), RATE]
+        drone = [MASS, G, DRAG, THRUST_PER_SPEED2, TORQUE_PER_THRUST, MAX_THRUST, *INERTIA, *course.wind,
+                 *np.ravel(MOTORS), RATE]
         with flight_file.open("w") as f:
             f.write(" ".join(map(repr, map(float, drone))) + "\n")
             np.savetxt(f, np.hstack([flight.pos, flight.vel, flight.acc, flight.jerk]), fmt="%.5f")
-        # The wind is given as where it comes from, so it blows the other way.
-        blows = math.radians(course.wind_from_deg + 180)
-        wind = [course.wind_kts * KNOT * math.sin(blows), course.wind_kts * KNOT * math.cos(blows)]
         rules_file.write_text(json.dumps({
             **course.model_dump(include={"gates", "pylons", "laps", "gate_size", "gusts", "seed"}),
-            "wind": wind, "drag": DRAG, "telemetry": str(telemetry),
+            "wind": course.wind, "drag": DRAG, "telemetry": str(telemetry),
             "time_limit": GROUND_TIME + float(flight.t[-1]) + 5,
         }))
         ahead = flight.pos[np.argmax(np.linalg.norm(flight.pos - flight.pos[0], axis=1) > 0.5)] - flight.pos[0]
