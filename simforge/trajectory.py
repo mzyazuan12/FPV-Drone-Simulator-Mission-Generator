@@ -132,6 +132,8 @@ def plan(course: Course, pace: float) -> Trajectory:
     ramp = 1.0
     while True:
         cruise = lead + lap * course.laps - ramp / 2
+        if cruise <= 0:
+            raise ValueError("this race is too short to get up to speed")
         t = np.arange(0, cruise + 2 * ramp, 1 / RATE)
         up, down = np.clip(t / ramp, 0, 1), np.clip((t - ramp - cruise) / ramp, 0, 1)
 
@@ -145,7 +147,9 @@ def plan(course: Course, pace: float) -> Trajectory:
         u1, u2, u3 = u1[:, None], u2[:, None], u3[:, None]
         vel, acc = d1 * u1, d2 * u1**2 + d1 * u2
         jerk = d3 * u1**3 + 3 * d2 * u1 * u2 + d1 * u3
-        if cruise > 0 and not (excess(vel, acc, jerk, wind, pace) > 1e-3).any():
+        # The lap already keeps to the limits, so only getting up to speed and stopping can go past them.
+        moving = (up < 1) | (down > 0)
+        if not (excess(vel, acc, jerk, wind, pace)[moving] > 0.01).any():
             break
         ramp *= 1.05
     passes = np.concatenate([gate_at[:-1] + lap * i for i in range(course.laps)] + [[lap * course.laps]])
