@@ -61,13 +61,13 @@ To use another model, copy `.env.example` to `.env` and fill in any OpenAI-compa
 
 | Check | Result |
 |---|---|
-| Test descriptions that became a course that can be flown | 41 of 41 |
-| Details in those descriptions that came out right | 118 of 119 |
-| Flights that finished, on 78 random courses in 25 knots of violent wind, at 1.6, 2.5 and 3.4 g | 234 of 234 |
+| Test descriptions that became a course that can be flown | 30 of 30 |
+| Details in those descriptions that came out right | 76 of 79 |
+| Flights that finished, on 76 random courses in 25 knots of violent wind, at 1.6, 2, 2.5, 3 and 3.4 g | 379 of 380 |
 
-The first two use `ministral-3:3b` on an M1 Pro laptop. I improved the prompt on 31 of the 41 descriptions and held 10 back. Those 10 came out as 10 of 10 and 38 of 38. One fault first showed up on a held-back description, so I moved that one to the other group and wrote a new one.
+The first two use `ministral-3:3b` on an M1 Pro laptop. I improved the prompt on 20 of the 30 descriptions and held 10 back. Those 10 came out as 10 of 10 and 28 of 30.
 
-Two of 80 random courses could not be laid out, and SimForge says so when that happens. Asked for zero laps, the model gave four.
+The flight that crashed clips the same gate every time at 3.4 g and finishes at 3.2 g. In another run, 9 of 400 random courses could not be laid out, and SimForge says so when that happens. Asked for a hundred laps, the model gave one.
 
 ## Race with an AI agent
 
@@ -85,7 +85,7 @@ It has three tools: `create_course`, `fly` and `leaderboard`.
 - Webots is only built for Intel and AMD processors. On Apple silicon it runs through Rosetta, and that is where I tested it.
 - On Linux, Ollama has to accept connections from Docker: start it with `OLLAMA_HOST=0.0.0.0`.
 - Courses are cleared for up to 3.4 g of thrust. Above that the line may clip a gate, so it is your gamble.
-- Most courses take a few seconds to plan. The slowest I measured took 49 seconds.
+- Most courses take a few seconds to plan. The slowest of 400 took 46 seconds, and one that could not be laid out took 84 to say so.
 - Fly several races at once with `docker compose up --scale worker=3`.
 
 ## Privacy
