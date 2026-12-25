@@ -2,6 +2,7 @@
 
 import math
 from dataclasses import dataclass
+from functools import cache
 
 import numpy as np
 from numpy.polynomial import Polynomial
@@ -73,12 +74,16 @@ def smooth_lap(points: np.ndarray, d: np.ndarray) -> np.ndarray:
     return np.concatenate([np.broadcast_to(points[:, None], (m, n, 1, 3)), found], axis=2)
 
 
+@cache
+def leg_basis(per_leg: int) -> list[np.ndarray]:
+    return [basis(np.arange(per_leg) / per_leg, k) for k in (1, 2, 3)]
+
+
 def sample(knots: np.ndarray, d: np.ndarray, per_leg: int) -> list[np.ndarray]:
     """Velocity, acceleration and jerk at evenly spaced moments of every leg."""
     scaled = [k * d[..., None, None] ** np.arange(4)[:, None] for k in (knots, np.roll(knots, -1, axis=1))]
     ends = np.concatenate(scaled, axis=2)
-    x = np.arange(per_leg) / per_leg
-    return [basis(x, k) @ ends / d[..., None, None] ** k for k in (1, 2, 3)]
+    return [b @ ends / d[..., None, None] ** k for k, b in enumerate(leg_basis(per_leg), 1)]
 
 
 def effort(vel: np.ndarray, acc: np.ndarray, jerk: np.ndarray, wind: np.ndarray) -> tuple[np.ndarray, ...]:
@@ -106,15 +111,20 @@ def fastest_lap(points: np.ndarray, wind: np.ndarray, pace: float) -> tuple[BPol
     def over(d, per_leg):
         return np.maximum(0, excess(*sample(smooth_lap(points, d), d, per_leg), wind, pace))
 
-    def cost(log_d):
+    def cost(log_d, weight, per_leg):
         d = np.exp(log_d + nudge)
-        c = d.sum(axis=1) + 40 * (over(d, 12) ** 2).sum(axis=(1, 2)) / n
+        c = d.sum(axis=1) + weight * (over(d, per_leg) ** 2).sum(axis=(1, 2)) / n
         return c[0], (c[1:] - c[0]) / 1e-6
 
     # No leg is ever flown outside 1.5 to 40 m/s.
     limits = Bounds(np.log(legs / 40.0), np.log(legs / 1.5))
-    best = minimize(cost, np.log(legs / 6.0), jac=True, method="L-BFGS-B", bounds=limits, options={"maxiter": 60})
-    d = np.exp(best.x)
+    best = np.log(legs / 6.0)
+    # A rough look finds the way. The close one catches short, violent rotations that fall between the rough samples.
+    for weight_and_samples in ((40, 12), (1000, 40)):
+        best = minimize(
+            cost, best, weight_and_samples, jac=True, method="L-BFGS-B", bounds=limits, options={"maxiter": 60},
+        ).x
+    d = np.exp(best)
     # The optimiser may go slightly past the limit, so slow the lap down until it holds everywhere.
     while over(d[None], 60).any():
         d *= 1.01
